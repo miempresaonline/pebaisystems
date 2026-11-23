@@ -265,5 +265,4 @@ button.ci-luego-f:hover{background:var(--panel-2)}
   .ci-ss-a input{flex:1;width:auto}
 }
 
-/* La lupa del buscador busca empresas: solo sale en Prospectos › Empresas (30/10) */
-body:not([data-page=prospectos]) #pb-buscar,body:not([data-page=prospectos]) .pb-lupa-movil{display:none!important}
+/* 23/11: la lupa es ahora «Saltar a» (secciones, partes y empresas) y sale en todas las secciones, como en la maqueta aprobada */

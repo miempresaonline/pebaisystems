@@ -1,5 +1,5 @@
-/* PEBAI · Panel — buscador global (Ctrl+K o la lupa de arriba) y avisos al navegador/móvil (la campana).
-   Buscador: index.php?buscar=texto → solicitudes, conversaciones de WhatsApp y email, prospectos y demos, más las secciones del panel.
+/* PEBAI · Panel — «Saltar a» (Ctrl+K, ⌘K o la lupa de arriba) y avisos al navegador/móvil (la campana).
+   Saltar a: las 7 secciones y sus partes (nav.js) y, desde 2 letras, index.php?buscar=texto → solicitudes, conversaciones de WhatsApp y email, prospectos y demos.
    Avisos: Web Push con service worker (panel/sw.js); llegan aunque el panel esté cerrado. Al pulsar uno se abre el panel en su sitio (?ir=…).
    Todo texto de empresas se pinta con textContent. */
 (() => {
@@ -14,6 +14,7 @@ const csrf = () => app.dataset.csrf;
 
 /* ============ ir a un sitio del panel ============ */
 const pagina = (p) => { const b = document.querySelector(`#pb-tabs button[data-page="${p}"]:not(#pb-nav-control)`); if (b) b.click(); };
+const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function ir(dest) {
   const [t, a, b] = String(dest || '').split(':');
   if (t === 'lead' && a) { document.dispatchEvent(new CustomEvent('pb:abrir-lead', { detail: Number(a) })); return true; }
@@ -31,20 +32,28 @@ if (irUrl) {
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.pebaiIr) ir(e.data.pebaiIr); });
 
 /* ============ buscador ============ */
-const SECCIONES = [...document.querySelectorAll('#pb-tabs button[data-page]:not(#pb-nav-control)')].map((b) => ({ p: b.dataset.page, t: b.querySelector('span').textContent }));
+// «Saltar a» (23/11): las 7 secciones y sus partes salen de nav.js (solo las que tu rol puede ver), y debajo lo que encuentra el servidor
+const destinos = () => (window.PB_NAV ? window.PB_NAV.indice() : []);
+function lugares(q) {
+  const t = norm(q.trim()), L = destinos();
+  if (!t) return L.filter((x) => x.tipo === 'Sección');
+  return L.map((x) => { const a = norm(x.titulo), b = norm(x.claves + ' ' + x.sub); return { x, sc: a.startsWith(t) ? 3 : a.includes(t) ? 2 : b.includes(t) ? 1 : 0 }; })
+    .filter((o) => o.sc).sort((a, b) => (b.sc - a.sc) || (a.x.tipo === 'Sección' ? -1 : 1)).slice(0, 8).map((o) => o.x);
+}
 const capa = el('div', 'pb-bus'); capa.hidden = true;
 capa.innerHTML = '<div class="pb-bus-caja" role="dialog" aria-label="Buscar en el panel"><div class="pb-bus-in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
-  + '<input type="search" placeholder="Empresa, teléfono, web o email…" autocomplete="off" spellcheck="false" aria-label="Buscar"><kbd>Esc</kbd></div><div class="pb-bus-res" role="listbox"></div>'
-  + '<div class="pb-bus-pie"><span><kbd>↑</kbd><kbd>↓</kbd> moverse</span><span><kbd>↵</kbd> abrir</span><span><kbd>Ctrl</kbd><kbd>K</kbd> buscar</span></div></div>';
+  + '<input type="search" placeholder="Saltar a una sección, parte o empresa…" autocomplete="off" spellcheck="false" aria-label="Saltar a"><kbd>Esc</kbd></div><div class="pb-bus-res" role="listbox"></div>'
+  + '<div class="pb-bus-pie"><span><kbd>↑</kbd><kbd>↓</kbd> moverse</span><span><kbd>↵</kbd> ir</span><span><kbd>1</kbd>–<kbd>7</kbd> secciones (con esto cerrado)</span></div></div>';
 document.body.append(capa);
 const inp = $('input', capa), res = $('.pb-bus-res', capa);
 let items = [], sel = 0, pide = 0;
-const abrirBus = () => { capa.hidden = false; document.body.classList.add('pb-locked'); inp.value = ''; pinta([]); setTimeout(() => inp.focus(), 20); };
+const abrirBus = () => { capa.hidden = false; document.body.classList.add('pb-locked'); inp.value = ''; pinta(lugares('')); setTimeout(() => inp.focus(), 20); };
 const cerrarBus = () => { capa.hidden = true; document.body.classList.remove('pb-locked'); };
 capa.addEventListener('click', (e) => { if (e.target === capa) cerrarBus(); });
 const ejecuta = (it) => {
   if (!it) return;
   cerrarBus();
+  if (it.nav && window.PB_NAV) { if (it.nav[1]) window.PB_NAV.ir(it.nav[0], it.nav[1]); else window.PB_NAV.irSeccion(it.nav[0]); return; }
   if (it.ir && ir(it.ir)) return;
   if (it.url) { window.open(it.url, '_blank', 'noopener'); return; }
   if (it.web) { window.open(/^https?:/.test(it.web) ? it.web : 'https://' + it.web, '_blank', 'noopener'); return; }
@@ -54,7 +63,7 @@ function pinta(lista, cargando) {
   items = lista; sel = 0; res.replaceChildren();
   const q = inp.value.trim();
   if (!lista.length) {
-    res.append(el('p', 'vacio', cargando ? 'Buscando…' : q.length < 2 ? 'Escribe al menos 2 letras. Busca en solicitudes, WhatsApp, email, prospectos y demos.' : 'Nada con «' + q + '».'));
+    res.append(el('p', 'vacio', cargando ? 'Buscando…' : q.length < 2 ? 'Escribe al menos 2 letras. Busca secciones, solicitudes, WhatsApp, email, prospectos y demos.' : 'Nada con «' + q + '». Prueba con «Citas», «Caja» o el nombre de una empresa.'));
     return;
   }
   lista.forEach((it, i) => {
@@ -73,7 +82,7 @@ function pinta(lista, cargando) {
 const marca = (i) => { sel = (i + items.length) % items.length; [...res.children].forEach((c, k) => c.classList.toggle('on', k === sel)); const c = res.children[sel]; if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest' }); };
 inp.addEventListener('input', () => {
   const q = inp.value.trim(), n = ++pide;
-  const secs = q ? SECCIONES.filter((s) => s.t.toLowerCase().includes(q.toLowerCase())).map((s) => ({ tipo: 'Sección', titulo: s.t, sub: 'Ir a esta parte del panel', ir: 'pagina:' + s.p })) : [];
+  const secs = lugares(q);
   if (q.length < 2) { pinta(secs); return; }
   pinta(secs, true);
   clearTimeout(inp.h);

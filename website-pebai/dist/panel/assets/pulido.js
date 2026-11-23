@@ -12,7 +12,8 @@ function mide(box) {
   if (!on || !on.offsetWidth) { if (ind) ind.style.opacity = 0; return; }
   const nueva = !ind;
   if (nueva) { ind = document.createElement('i'); ind.className = 'pb-ind'; ind.setAttribute('aria-hidden', 'true'); box.prepend(ind); box.classList.add('pb-con-ind'); }
-  const L = on.offsetLeft, R = box.scrollWidth - L - on.offsetWidth;
+  // «right» se mide desde el borde visible de la caja (clientWidth), también cuando la fila se desliza (23/11)
+  const L = on.offsetLeft, R = box.clientWidth - L - on.offsetWidth;
   const color = on.style.getPropertyValue('--c');
   if (color) ind.style.setProperty('--c', color);
   // Selector recién pintado (la pastilla de abajo se rehace al cambiar de sección): parte de donde estaba

@@ -11,7 +11,7 @@ const S = { loaded: false, csrf: app.dataset.csrf };
 // Cuentas por usuario (17/11/2026): un socio no aprueba ni devuelve a la cola (eso es decidir que el agente escriba) ni pausa
 const SOCIO = !!(window.PB_YO && window.PB_YO.rol !== 'admin');
 const nombreUsuario = (u) => (window.PB_USUARIOS || {})[u] || u;
-const ui = { estado: '', q: '', lote: '', limit: 150, act: '', vista: 'cajas', caja: '', prov: '', ciudad: '', fijo: false, canal: '', hub: true };
+const ui = { estado: '', q: '', lote: '', limit: 150, act: '', vista: 'cajas', caja: '', prov: '', ciudad: '', fijo: false, canal: '', hub: false };   // 23/11: sin portada; Captación › Empresas abre directo en las carpetas
 try { if (localStorage.getItem('pebai-pros-vista') === 'lista') ui.vista = 'lista'; } catch (e) { /* sin almacenamiento */ }
 
 /* ============ dominio ============ */
@@ -769,44 +769,12 @@ window.PB_FICHA = Object.assign(window.PB_FICHA || {}, {
   whatsapp: { ajustes: (re) => S.loaded ? controlCard(S.whatsapp || {}, re) : null, rendimiento: (re) => S.loaded ? rendimientoCard(re) : null },
   scraper: { rendimiento: () => S.loaded && S.scraper ? scraperCard(S.scraper) : null },
 });
-/* Prospectos reúne tres vistas: Empresas (cajas), Conversaciones y Mapa. Conversaciones y Mapa salen del menú lateral
-   y se abren desde estas pestañas; en el menú queda marcado «Prospectos» en las tres. */
+/* 23/11/2026: Empresas, Conversaciones, Mapa y QRs son las pestañas de la sección Captación (nav.js). Ya no hay portada ni subbarra
+   propia en Prospectos: la vista Empresas (carpetas por nicho y provincia) se abre directa y por dentro sigue igual. */
 const SUBS = [['prospectos', 'Empresas', '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],
   ['conversaciones', 'Conversaciones', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'],
   ['mapa', 'Mapa', '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>']];
-function montaSubnav() {
-  SUBS.forEach(([pg]) => {
-    const navB = document.querySelector(`#pb-tabs button[data-page="${pg}"]`);
-    if (pg !== 'prospectos' && navB) navB.hidden = true;
-    const sec = $('#page-' + pg); if (!sec || $('.pb-subnav', sec)) return;
-    const bar = el('nav', 'pb-subnav'); bar.setAttribute('aria-label', 'Prospectos');
-    const casa = el('button', 'casa'); casa.type = 'button'; casa.innerHTML = '<svg class="pb-i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Prospectos</span>';
-    casa.onclick = () => { ui.hub = true; if (pagina() === 'prospectos') drawProspectos(); else { const nb = document.querySelector('#pb-tabs button[data-page="prospectos"]'); if (nb) nb.click(); } };
-    bar.append(casa);
-    SUBS.forEach(([k, t, ic]) => {
-      const b = el('button', k === pg ? 'on' : ''); b.type = 'button'; b.dataset.sub = k;
-      b.innerHTML = `<svg class="pb-i" viewBox="0 0 24 24">${ic}</svg><span>${t}</span>`;
-      if (k === 'conversaciones') b.append(el('em', 'pb-subnav-n'));
-      b.onclick = () => { if (k === 'prospectos') ui.hub = false; if (k === pagina()) { drawProspectos(); return; } const nb = document.querySelector(`#pb-tabs button[data-page="${k}"]`); if (nb) nb.click(); };
-      bar.append(b);
-    });
-    sec.prepend(bar);
-  });
-  // el aviso de «te toca» de Conversaciones pasa a su pestaña
-  const n = document.getElementById('pb-conv-n');
-  const pinta = () => $$('.pb-subnav-n').forEach((e) => { const t = (n && n.textContent || '').trim(); e.textContent = /^\d+$/.test(t) && t !== '0' ? t : ''; });
-  if (n) new MutationObserver(pinta).observe(n, { childList: true, characterData: true, subtree: true });
-  pinta();
-  const imp = $('#pb-imp-abrir'); if (imp) imp.remove();   // «Añadir prospectos» no se usa
-  // Pulsar «Prospectos» en el menú (con el ratón) lleva siempre a la entrada
-  const navP = document.querySelector('#pb-tabs button[data-page="prospectos"]');
-  if (navP) navP.addEventListener('click', (e) => { if (e.isTrusted) { ui.hub = true; ui.caja = ''; ui.prov = ''; ui.ciudad = ''; } }, true);
-}
-document.addEventListener('pb:page', (e) => setTimeout(() => {
-  const nav = document.querySelector('#pb-tabs button[data-page="prospectos"]');
-  if (nav && ['conversaciones', 'mapa'].includes(e.detail)) { nav.classList.add('on'); nav.setAttribute('aria-current', 'page'); }
-}, 0));
-montaSubnav();
+{ const imp = $('#pb-imp-abrir'); if (imp) imp.remove(); }   // «Añadir prospectos» no se usa
 function pagina() { return document.body.dataset.page || 'resumen'; }
 function crumb(p) { const [a, b] = PAGINAS[p] || PAGINAS.resumen; const c = $('#pb-crumb'); c.textContent = ''; c.append(el('span', null, a), el('b', null, b)); }
 function draw() {

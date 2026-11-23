@@ -180,7 +180,14 @@ function pintar() {
     <div class="gp-barra"><nav class="pb-seg gp-tabs"><button type="button" data-tab="solicitudes" class="${sol ? 'on' : ''}">Solicitudes</button><button type="button" data-tab="estadisticas" class="${sol ? '' : 'on'}">Estadísticas</button></nav>${sol ? chips() : ''}</div>
     <div class="gp-cuerpo">${sol ? lista() : `<div class="gp-est">${embudo()}<div class="gp-col">${origenes()}${respuestas()}</div></div>${serie()}`}</div>`;
   if (window.pbSeg) raiz.querySelectorAll('.pb-seg').forEach((s) => window.pbSeg(s));
+  document.dispatchEvent(new CustomEvent('pb:sub', { detail: { page: 'growth', tab: sol ? 'solicitudes' : 'estadisticas' } }));
 }
+// Navegación de 7 secciones (nav.js, 23/11): Solicitudes y Estadísticas son las pestañas de la sección Growth Partner
+window.PB_SUB = window.PB_SUB || {};
+window.PB_SUB.growth = {
+  get: () => (ui.tab === 'estadisticas' ? 'estadisticas' : 'solicitudes'),
+  set: (t) => { t = t === 'estadisticas' ? 'estadisticas' : 'solicitudes'; if (ui.tab === t && pintadoCon) return; ui.tab = t; guarda(); pintadoCon = null; if (D && document.body.dataset.page === 'growth') pintar(); },
+};
 
 const cierraMenus = (salvo) => raiz.querySelectorAll('details.gpc-est[open]').forEach((d) => { if (d !== salvo) d.open = false; });
 raiz.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details.gpc-est') && e.target.open) cierraMenus(e.target); }, true);

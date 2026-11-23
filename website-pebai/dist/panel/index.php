@@ -845,7 +845,7 @@ if ($auth && isset($_GET['agentes'])) {
                              'abierta' => $vent['abierta'], 'proxima' => $vent['proxima'] ? date('Y-m-d H:i:s', $vent['proxima']) : '']]);
 }
 
-$v = '155';
+$v = '156';
 $next = ($_SERVER['QUERY_STRING'] ?? '') !== '' && !preg_match('/(^|&)(restablecer|olvido|clave_nueva|salir)=/', $_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
 // Quién está dentro (para el menú, los permisos de la interfaz y rellenar solo «quién lo enseña», el origen de los enlaces…)
 $yo = pebai_yo() ?? ['usuario' => '', 'nombre' => 'Equipo', 'rol' => 'admin'];
@@ -888,6 +888,7 @@ $esAdmin = $yo['rol'] === 'admin';
 <link rel="stylesheet" href="<?= BASE ?>assets/comun.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/glass.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/pulido.css?v=<?= $v ?>">
+<link rel="stylesheet" href="<?= BASE ?>assets/nav.css?v=<?= $v ?>">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <link rel="stylesheet" href="<?= BASE ?>assets/email.css?v=<?= $v ?>">
 <script>try{var t=localStorage.getItem('pebai-panel-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -971,7 +972,9 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
   <a class="pb-brand" href="<?= BASE ?>" aria-label="Panel PEBAI">
       <img class="pb-mark" src="<?= BASE ?>assets/pebai-mark.png" width="122" height="144" alt=""><svg class="pb-word" viewBox="30 15 700 112" aria-label="PEBAI" role="img"><g fill="currentColor"><g transform="translate(30 15) scale(2.72003 1.55556) translate(-7 72)"><path d="M12.7500 0L7 0L7-72L34.1500-72Q35.2000-72 36.4250-71.9250Q37.6500-71.8500 39-71.6000L39-71.6000Q44.4000-70.7500 48.2750-67.7250Q52.1500-64.7000 54.2000-60.1250Q56.2500-55.5500 56.2500-50.0500L56.2500-50.0500Q56.2500-44.5000 54.2000-39.9250Q52.1500-35.3500 48.2750-32.3250Q44.4000-29.3000 39-28.4500L39-28.4500Q37.6500-28.2500 36.4250-28.1500Q35.2000-28.0500 34.1500-28.0500L34.1500-28.0500L12.7500-28.0500L12.7500 0ZM12.7500-66.4000L12.7500-33.7000L34.0500-33.7000Q34.9500-33.7000 36.1250-33.8000Q37.3000-33.9000 38.5000-34.1000L38.5000-34.1000Q42.4000-34.9000 45-37.2750Q47.6000-39.6500 48.9000-43Q50.2000-46.3500 50.2000-50.0500L50.2000-50.0500Q50.2000-53.7500 48.9000-57.0750Q47.6000-60.4000 45-62.7750Q42.4000-65.1500 38.5000-65.9500L38.5000-65.9500Q37.3000-66.2000 36.1250-66.3000Q34.9500-66.4000 34.0500-66.4000L34.0500-66.4000L12.7500-66.4000Z"/><path d="M113.7500 0L69.2500 0L69.2500-72L113.7500-72L113.7500-66.4000L75-66.4000L75-39.0500L107.7500-39.0500L107.7500-33.4500L75-33.4500L75-5.6000L113.7500-5.6000L113.7500 0Z"/><path d="M158.4000 0L128.7500 0L128.7500-72L156.3000-72Q161.9000-72 166.3750-69.6250Q170.8500-67.2500 173.4250-63.1500Q176-59.0500 176-53.9000L176-53.9000Q176-48.1000 172.8000-43.4750Q169.6000-38.8500 164.3000-37L164.3000-37L164.1000-39.4000Q171.2000-37.2500 175.3750-32.2250Q179.5500-27.2000 179.5500-19.8000L179.5500-19.8000Q179.5500-13.6000 176.8250-9.1750Q174.1000-4.7500 169.3000-2.3750Q164.5000 0 158.4000 0L158.4000 0ZM134.5500-35.1000L134.5500-5.6500L156.5000-5.6500Q161.3000-5.6500 165.1250-7.3000Q168.9500-8.9500 171.1750-12.0500Q173.4000-15.1500 173.4000-19.5500L173.4000-19.5500Q173.4000-23.9000 171.3750-27.4250Q169.3500-30.9500 165.9000-33.0250Q162.4500-35.1000 158.1500-35.1000L158.1500-35.1000L134.5500-35.1000ZM134.5500-66.4500L134.5500-40.6500L156.2500-40.6500Q160-40.6500 163.1250-42.4000Q166.2500-44.1500 168.1000-47.1750Q169.9500-50.2000 169.9500-54.1000L169.9500-54.1000Q169.9500-59.6500 166.0250-63.0500Q162.1000-66.4500 156.2500-66.4500L156.2500-66.4500L134.5500-66.4500Z"/><path d="M193.5500 0L187.4500 0L212.9500-72L220.1000-72L245.6000 0L239.5000 0L215-69L217.9000-69L193.5500 0ZM235-18.1000L198-18.1000L198-23.5500L235-23.5500L235-18.1000Z"/><path d="M264.3500 0L258.6000 0L258.6000-72L264.3500-72L264.3500 0Z"/></g></g></svg>
     </a>
-  <nav class="pb-nav" id="pb-tabs">
+  <!-- Navegación de 7 secciones (23/11/2026): la pinta assets/nav.js. Debajo, #pb-tabs (oculto) guarda las 14 páginas de siempre y sus contadores. -->
+  <nav class="pb-rail" id="pb-rail" aria-label="Secciones del panel"></nav>
+  <nav class="pb-nav" id="pb-tabs" hidden aria-hidden="true">
     <div class="grp"><small>Embudo</small>
       <button data-page="resumen" type="button"><svg class="pb-i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg><span>Resumen</span></button>
       <button data-page="solicitudes" type="button"><svg class="pb-i" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Solicitudes</span><em id="pb-leads-n">—</em><i class="pb-dot" id="pb-leads-dot" hidden></i></button>
@@ -1010,13 +1013,14 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
 
 <main class="pb-shell pb-main">
   <div class="pb-top">
-    <div class="pb-crumb" id="pb-crumb"><span>Embudo</span><b>Resumen</b></div>
-    <button class="pb-btn pb-buscar" id="pb-buscar" type="button" title="Buscar en todo el panel (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
+    <nav class="pb-crumb" id="pb-crumb" aria-label="Estás en"><b>Resumen</b></nav>
+    <button class="pb-btn pb-buscar" id="pb-buscar" type="button" title="Saltar a una sección, parte o empresa (Ctrl+K)" aria-label="Saltar a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Saltar a…</span><kbd>Ctrl K</kbd></button>
     <div class="pb-seg pb-only-embudo" id="pb-periodo" aria-label="Periodo">
       <button data-p="7">7 días</button><button data-p="30">30 días</button><button data-p="90">90 días</button><button data-p="todo">Todo</button>
     </div>
     <a class="pb-btn pb-only-embudo" href="<?= BASE ?>?csv=1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Exportar CSV</a>
   </div>
+  <div class="pb-st-w" id="pb-st-w" hidden><nav class="pb-seg pb-st" id="pb-st" role="tablist" aria-label="Partes de la sección"></nav><span class="pb-st-aviso" id="pb-st-aviso" role="status" hidden></span></div>
 
   <section class="pb-page" id="page-resumen" data-page="resumen">
     <div class="pbx-cab pgx-cab">
@@ -1275,6 +1279,7 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
 <script src="<?= BASE ?>assets/qr.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/mapa.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/email.js?v=<?= $v ?>" defer></script>
+<script src="<?= BASE ?>assets/nav.js?v=<?= $v ?>" defer></script>
 <script type="module" src="<?= BASE ?>assets/oficina.js?v=<?= $v ?>"></script>
 <script>
 (() => {

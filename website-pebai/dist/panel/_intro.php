@@ -36,9 +36,9 @@ if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
 @keyframes pbi-junta{to{transform:scale(.82);opacity:0;filter:blur(6px)}}
 @keyframes pbi-halo-sale{to{opacity:0;transform:scale(1.4)}}
 /* el panel, detrás, «despierta»: de borroso a nítido mientras se abren los ojos */
-body.pb-despierta .pb-app,body.pb-despierta .pb-tabbar{filter:blur(16px) brightness(.55);transform:scale(1.035)}
-body.pb-enfoca .pb-app,body.pb-enfoca .pb-tabbar{transition:filter 1.3s cubic-bezier(.16,1,.3,1),transform 1.5s cubic-bezier(.16,1,.3,1)}
-@media (prefers-reduced-motion:reduce){#pb-intro *{animation:none!important;opacity:1!important}#pb-intro{transition:opacity .3s}body.pb-despierta .pb-app,body.pb-despierta .pb-tabbar{filter:none;transform:none}}
+body.pb-despierta .pb-app,body.pb-despierta .pb-dock{filter:blur(16px) brightness(.55);transform:scale(1.035)}
+body.pb-enfoca .pb-app,body.pb-enfoca .pb-dock{transition:filter 1.3s cubic-bezier(.16,1,.3,1),transform 1.5s cubic-bezier(.16,1,.3,1)}
+@media (prefers-reduced-motion:reduce){#pb-intro *{animation:none!important;opacity:1!important}#pb-intro{transition:opacity .3s}body.pb-despierta .pb-app,body.pb-despierta .pb-dock{filter:none;transform:none}}
 </style>
 <div id="pb-intro" role="status" aria-label="Cargando el panel">
   <i class="halo"></i>

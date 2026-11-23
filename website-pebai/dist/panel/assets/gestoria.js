@@ -422,7 +422,21 @@ function pintar() {
   raiz.innerHTML = cabecera() + `<div class="gs-cuerpo">${cuerpo()}</div>`;
   if (window.pbSeg) raiz.querySelectorAll('.pb-seg').forEach((x) => window.pbSeg(x));
   cuentaFactura(); cuentaGasto();
+  document.dispatchEvent(new CustomEvent('pb:sub', { detail: { page: 'gestoria', tab: ui.tab } }));
 }
+// Navegación de 7 secciones (nav.js, 23/11): Pactos es su propia parte de Empresa; Gestoría, el resto de pestañas
+window.PB_SUB = window.PB_SUB || {};
+window.PB_SUB.gestoria = {
+  get: () => ui.tab,
+  set: (t) => {
+    if (SOCIO && !['suparte', 'pactos'].includes(t)) t = 'suparte';
+    if (!SOCIO && t === 'suparte') t = 'resumen';
+    if (ui.tab === t) return;
+    ui.tab = t;
+    try { sessionStorage.setItem('pb-gs-tab', t); } catch (x) { /* nada */ }
+    if (D) pintar(); else pintadoCon = null;
+  },
+};
 
 const guardar = async (fn) => { try { await fn(); } catch (e) { toast(e.message, true); } };
 raiz.addEventListener('click', (e) => {

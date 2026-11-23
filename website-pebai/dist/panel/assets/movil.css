@@ -1,8 +1,7 @@
 /* PEBAI · Panel — móvil (≤960 px), rehecho el 30/10 como una app nativa:
-   barra fina arriba, barra de pestañas pegada abajo (como iOS), «Menú» como una hoja con las secciones en cuadrícula de iconos,
-   contenido compacto (sin ruta, sin párrafos de explicación, tarjetas con menos relleno) y nada más ancho que la pantalla.
+   barra fina arriba, contenido compacto (sin ruta, sin párrafos de explicación, tarjetas con menos relleno) y nada más ancho que la pantalla.
    Respeta la barra de estado y la de inicio del iPhone, también con el panel instalado como app. */
-.pb-tabbar,.pb-menu-velo,.pb-menu-asa,.pb-menu-pie,.pb-lupa-movil{display:none}
+.pb-lupa-movil{display:none}
 
 @media (max-width:960px){
   /* Nada se sale de ancho: si algo no cabe, se desliza dentro de su caja, no la página entera */
@@ -63,53 +62,7 @@
   .pc-bar .pb-seg{overflow-x:auto;max-width:100%;scrollbar-width:none}
   .pb-cj-mes b{min-width:0;flex:1;font-size:20px}
 
-  /* ---------- «Menú»: hoja con las secciones en cuadrícula de iconos ---------- */
-  .pb-nav{order:0;position:fixed;left:0;right:0;bottom:0;z-index:61;width:auto;margin:0;max-height:82dvh;overflow-y:auto;
-    display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 12px calc(76px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;border:1px solid var(--line-2);border-bottom:0;
-    background:color-mix(in srgb,var(--panel-solid) 94%,transparent);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);
-    box-shadow:0 -20px 60px rgba(0,0,0,.5);transform:translateY(105%);transition:transform .42s var(--ease);visibility:hidden}
-  body.pb-menu-on .pb-nav{transform:none;visibility:visible}
-  body.pb-menu-on .pb-side{z-index:63}
-  .pb-nav .grp{display:contents}
-  .pb-nav small{display:none}
-  .pb-nav button{position:relative;width:100%;flex-direction:column;justify-content:flex-start;align-items:center;gap:7px;padding:12px 2px 10px;border:0;border-radius:16px;background:none;
-    font-size:11.5px;font-weight:650;color:var(--fg);text-align:center}
-  .pb-nav button span{flex:none;line-height:1.2}
-  .pb-nav button .pb-i{width:24px;height:24px;padding:13px;box-sizing:content-box;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--fg)}
-  .pb-nav button:before{display:none}
-  .pb-nav button.on{background:none;border:0}
-  .pb-nav button.on .pb-i{color:var(--lime-ink);background:var(--lime);border-color:var(--lime)}
-  .pb-nav button em{position:absolute;top:6px;left:calc(50% + 12px);font-size:10px;padding:0 6px;min-width:18px;height:18px;line-height:16px;text-align:center;background:var(--lime);color:var(--lime-ink);border-color:var(--lime)}
-  .pb-nav button em:empty,.pb-nav button em:is([data-cero]){display:none}
-  .pb-nav .pb-live,.pb-nav .pb-dot{position:absolute;top:10px;left:calc(50% + 14px)}
-  .pb-menu-asa{display:flex;flex-direction:column;align-items:center;gap:10px;grid-column:1/-1;padding:2px 0 6px}
-  .pb-menu-asa i{width:38px;height:5px;border-radius:5px;background:var(--line-2)}
-  .pb-menu-asa b{display:none}
-  .pb-menu-pie{display:flex;gap:8px;grid-column:1/-1;margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}
-  .pb-menu-pie .pb-btn{flex:1;justify-content:center}
-  .pb-menu-velo{display:block;position:fixed;inset:0;z-index:60;background:rgba(3,5,10,.55);opacity:0;pointer-events:none;transition:opacity .3s}
-  body.pb-menu-on .pb-menu-velo{opacity:1;pointer-events:auto}
-
-  /* ---------- abajo: barra de pestañas pegada al borde, como en iOS ---------- */
-  .pb-tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:62;left:0;right:0;bottom:0;height:calc(58px + env(safe-area-inset-bottom));
-    padding:0 max(6px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px,env(safe-area-inset-left));
-    background:color-mix(in srgb,var(--panel-solid) 88%,transparent);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);border-top:1px solid var(--line)}
-  .pb-tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:var(--muted-2);
-    font:650 10.5px var(--sans);cursor:pointer;transition:color .2s}
-  .pb-tabbar button .pb-i{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s var(--ease)}
-  .pb-tabbar button.on{color:var(--fg-strong)}
-  .pb-tabbar button.on .pb-i{color:var(--lime)}
-  /* «Menú» marcado solo cuando está abierto (y en verde si estás en una sección de dentro, con la hoja cerrada) */
-  .pb-tabbar button.mas.dentro{color:var(--fg-strong)}
-  .pb-tabbar button.mas.dentro .pb-i{color:var(--lime)}
-  body.pb-menu-on .pb-tabbar button.on:not(.mas){color:var(--muted-2)}
-  body.pb-menu-on .pb-tabbar button.on:not(.mas) .pb-i{color:currentColor}
-  body.pb-menu-on .pb-tabbar button.mas{color:var(--fg-strong)}
-  body.pb-menu-on .pb-tabbar button.mas .pb-i{color:var(--lime)}
-  .pb-tabbar button em{position:absolute;top:5px;left:calc(50% + 7px);font-style:normal;font-size:9.5px;font-weight:800;min-width:16px;height:16px;line-height:16px;padding:0 4px;border-radius:9px;background:var(--lime);color:var(--lime-ink);text-align:center}
-  .pb-tabbar button:active .pb-i{transform:scale(.88)}
+  /* La barra de abajo, «mantener pulsado» y la hoja «Menú» con las 7 secciones están en nav.css (23/11/2026) */
 
   .pb-of-wrap{height:calc(100dvh - 52px - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important}
-  #pb-toast{bottom:calc(70px + env(safe-area-inset-bottom))!important}
 }
-:root[data-theme=light] .pb-menu-velo{background:rgba(20,20,30,.25)}

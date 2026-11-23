@@ -1,4 +1,4 @@
-/* PEBAI · Panel — estilo «cristal» (01/11/2026): pastilla de avisos arriba, pastilla con las secciones del grupo abajo y entrada de cada
+/* PEBAI · Panel — estilo «cristal» (01/11/2026): pastilla de avisos arriba y entrada de cada
    sección en tres tiempos, como en el vídeo de referencia: se desenfoca, salen las tarjetas de cristal en cascada y los números ruedan,
    las barras crecen y las líneas se dibujan. Solo adorna: no cambia datos ni comportamiento. */
 (() => {
@@ -52,22 +52,7 @@ cargaAvisos();
 setInterval(cargaAvisos, 120000);
 setInterval(() => { if (avisos.length > 1 && !document.hidden) { iAviso++; pintaAviso(); } }, 9000);
 
-/* ---------- pastilla de secciones abajo: las del grupo en el que estás ---------- */
-const pastilla = document.createElement('nav'); pastilla.className = 'pb-pastilla'; pastilla.setAttribute('aria-label', 'Secciones de este grupo'); pastilla.hidden = true;
-document.body.append(pastilla);
-function pintaPastilla(p) {
-  if (p === 'conversaciones' || p === 'mapa') p = 'prospectos';   // viven dentro de Prospectos
-  const btn = nav.querySelector(`button[data-page="${p}"]:not(#pb-nav-control)`);
-  const grp = btn && btn.closest('.grp');
-  const hermanos = grp ? [...grp.querySelectorAll('button[data-page]')].filter((b) => !b.hidden && b.id !== 'pb-nav-control') : [];
-  if (hermanos.length < 2) { pastilla.hidden = true; return; }
-  pastilla.innerHTML = `<small>${esc((grp.querySelector('small') || {}).textContent || '')}</small>`;
-  hermanos.forEach((h) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = (h.querySelector('span') || h).textContent;
-    b.classList.toggle('on', h.dataset.page === p); b.onclick = () => h.click(); pastilla.append(b);
-  });
-  pastilla.hidden = false;
-}
+/* La pastilla de secciones de abajo se quitó el 23/11: las partes de cada sección van ahora en las pestañas de arriba (nav.js). */
 
 /* ---------- entrada de cada sección ---------- */
 // Repaso del 03/11 (medido en el panel real):
@@ -108,6 +93,7 @@ function entra(page, forzar) {
   limpia(page);
   if (quieto) return;
   if (vistos.has(page.id) && !forzar) {
+    if (document.documentElement.classList.contains('pb-vt')) return;   // ya la mueve la transición de nav.js
     page.classList.add('pbg-fade');
     reloj(page, () => page.classList.remove('pbg-fade'), 320);
     return;
@@ -122,10 +108,11 @@ function entra(page, forzar) {
   t = reloj(page, ir, 90);
   reloj(page, ir, 450);
 }
-document.addEventListener('pb:page', (e) => { pintaPastilla(e.detail); entra(document.getElementById('page-' + e.detail)); });
+document.addEventListener('pb:page', (e) => { entra(document.getElementById('page-' + e.detail)); });
+window.pbEntradaVista = (id) => vistos.has(id);   // nav.js: si ya se vio, la transición la hace él
 window.pbAnima = (el) => entra(el && el.closest ? el.closest('.pb-page') || el : el, true);   // para volver a animar un bloque que se repinta (Gasto IA al cambiar de mes)
 // la primera vez: la sección de entrada se anima cuando termina la animación del panel (sin esconderla otra vez)
-const primera = () => { const p = document.body.dataset.page || 'resumen'; pintaPastilla(p); const pg = document.getElementById('page-' + p); if (pg) { vistos.add(pg.id); relojes.set(pg, []); try { cascada(pg); } catch (e) { /* nada */ } } };
+const primera = () => { const p = document.body.dataset.page || 'resumen'; const pg = document.getElementById('page-' + p); if (pg) { vistos.add(pg.id); relojes.set(pg, []); try { cascada(pg); } catch (e) { /* nada */ } } };
 const intro = document.getElementById('pb-intro');
 if (intro) new MutationObserver((m, o) => { if (!document.getElementById('pb-intro')) { o.disconnect(); requestAnimationFrame(primera); } }).observe(document.body, { childList: true });
 else window.addEventListener('load', () => requestAnimationFrame(primera));
