@@ -254,7 +254,7 @@ if ($auth && $_SERVER['REQUEST_METHOD'] === 'GET' && $_GET && !isset($_GET['sali
 if (isset($_GET['ping'])) {
     json_out(['ok' => $auth]);
 }
-if (!$auth && (isset($_GET['data']) || isset($_GET['caja']) || isset($_GET['oficina']) || isset($_GET['oficina_resumen']) || isset($_GET['oficina_explica']) || isset($_GET['oficina_parte']) || isset($_GET['qr']) || isset($_GET['mapa']) || isset($_GET['redes']) || isset($_GET['web']) || isset($_GET['gasto']) || isset($_GET['gestoria']) || isset($_GET['growth']) || isset($_GET['demo_encargo']) || isset($_GET['buscar']) || isset($_GET['push_clave']) || isset($_GET['avisos_ultimos']) || ($accion !== '' && !in_array($accion, ['login', 'olvido', 'restablecer'], true)))) {
+if (!$auth && (isset($_GET['data']) || isset($_GET['caja']) || isset($_GET['oficina']) || isset($_GET['oficina_resumen']) || isset($_GET['oficina_explica']) || isset($_GET['oficina_parte']) || isset($_GET['qr']) || isset($_GET['mapa']) || isset($_GET['redes']) || isset($_GET['web']) || isset($_GET['gasto']) || isset($_GET['gestoria']) || isset($_GET['growth']) || isset($_GET['plan']) || isset($_GET['demo_encargo']) || isset($_GET['buscar']) || isset($_GET['push_clave']) || isset($_GET['avisos_ultimos']) || ($accion !== '' && !in_array($accion, ['login', 'olvido', 'restablecer'], true)))) {
     json_out(['ok' => false, 'error' => 'Sesión caducada. Recarga la página.'], 401);
 }
 
@@ -271,6 +271,8 @@ const PANEL_SOCIO_ACCIONES = [
     'conv_enviar', 'conv_mio', 'conv_mio_quitar', 'conv_contestado', 'qr_guardar', 'qr_borrar', 'qr_orden',
     // Avisos en su móvil, «Pregunta a PEBAI» (solo responde, no cambia nada) y su contraseña
     'push_alta', 'push_baja', 'push_prueba', 'oficina_preguntar', 'mi_clave',
+    // Contenido › Contenido diciembre: los dos mueven y marcan su calendario de publicación
+    'plan',
 ];
 const PANEL_SOCIO_GET_NO = ['gasto', 'gestoria_factura'];
 if ($auth && !pebai_es_admin()) {
@@ -321,7 +323,7 @@ if (is_file(__DIR__ . '/_oficina_panel.php')) {
     require __DIR__ . '/_oficina_panel.php';
 }
 // Captación › QRs para la calle y › Mapa de prospectos
-foreach (['_qr_panel.php', '_mapa_panel.php', '_conversaciones_panel.php', '_global_panel.php', '_redes_panel.php', '_web_panel.php', '_gasto_panel.php', '_avisos_panel.php', '_gestoria_panel.php', '_growth_panel.php'] as $f) {
+foreach (['_qr_panel.php', '_mapa_panel.php', '_conversaciones_panel.php', '_global_panel.php', '_redes_panel.php', '_web_panel.php', '_gasto_panel.php', '_avisos_panel.php', '_gestoria_panel.php', '_growth_panel.php', '_plan_panel.php'] as $f) {
     if (is_file(__DIR__ . '/' . $f)) {
         require __DIR__ . '/' . $f;
     }
@@ -845,7 +847,7 @@ if ($auth && isset($_GET['agentes'])) {
                              'abierta' => $vent['abierta'], 'proxima' => $vent['proxima'] ? date('Y-m-d H:i:s', $vent['proxima']) : '']]);
 }
 
-$v = '156';
+$v = '157';
 $next = ($_SERVER['QUERY_STRING'] ?? '') !== '' && !preg_match('/(^|&)(restablecer|olvido|clave_nueva|salir)=/', $_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
 // Quién está dentro (para el menú, los permisos de la interfaz y rellenar solo «quién lo enseña», el origen de los enlaces…)
 $yo = pebai_yo() ?? ['usuario' => '', 'nombre' => 'Equipo', 'rol' => 'admin'];
@@ -882,6 +884,7 @@ $esAdmin = $yo['rol'] === 'admin';
 <link rel="stylesheet" href="<?= BASE ?>assets/gasto.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/gestoria.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/growth.css?v=<?= $v ?>">
+<link rel="stylesheet" href="<?= BASE ?>assets/plan.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/buscar.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/movil.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/solicitudes.css?v=<?= $v ?>">
@@ -989,6 +992,7 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
     </div>
     <div class="grp"><small>Contenido</small>
       <button data-page="redes" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="m10.5 9 4 3-4 3z"/></svg><span>Redes</span></button>
+      <button data-page="plan" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3M8 17h6"/></svg><span>Contenido diciembre</span></button>
       <button data-page="web" type="button"><svg class="pb-i" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v9M12 12H5v4.5M12 12h7v4.5"/></svg><span>Web</span></button>
     </div>
     <div class="grp"><small>Empresa</small>
@@ -1177,6 +1181,7 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
   <section class="pb-page" id="page-qr" data-page="qr"><div class="pb-qr" id="pb-qr"></div></section>
 
   <section class="pb-page" id="page-redes" data-page="redes"><div class="rd" id="pb-redes"></div></section>
+  <section class="pb-page" id="page-plan" data-page="plan"><div id="pb-plan"></div></section>
   <section class="pb-page" id="page-web" data-page="web"><div class="wb" id="pb-web"></div></section>
 <?php if ($esAdmin): ?>
   <section class="pb-page" id="page-gasto" data-page="gasto"><div class="ga" id="pb-gasto"></div></section>
@@ -1272,6 +1277,7 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
 <script src="<?= BASE ?>assets/gasto.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/gestoria.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/growth.js?v=<?= $v ?>" defer></script>
+<script src="<?= BASE ?>assets/plan.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/buscar.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/movil.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/glass.js?v=<?= $v ?>" defer></script>

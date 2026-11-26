@@ -72,6 +72,7 @@ const SEC = [
     { id: 'email', n: 'Email', ic: 'mail', page: 'email', oculta: true, dato: () => 'agente de email' }] },
   { id: 'contenido', n: 'Contenido', ic: 'mega', parts: [
     { id: 'redes', n: 'Redes', ic: 'share', page: 'redes', dato: () => 'seguidores y publicaciones' },
+    { id: 'plan', n: 'Contenido diciembre', corto: 'Diciembre', ic: 'cal', page: 'plan', dato: () => 'qué toca y quién' },
     { id: 'web', n: 'Web', ic: 'globe', page: 'web', dato: () => 'visitas y páginas' }] },
   { id: 'empresa', n: 'Empresa', ic: 'folder', parts: [
     { id: 'caja', n: 'Caja', ic: 'euro', page: 'caja', dato: () => (SOCIO ? 'solo para ver' : 'lo que entra y sale') },
