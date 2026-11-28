@@ -847,7 +847,7 @@ if ($auth && isset($_GET['agentes'])) {
                              'abierta' => $vent['abierta'], 'proxima' => $vent['proxima'] ? date('Y-m-d H:i:s', $vent['proxima']) : '']]);
 }
 
-$v = '157';
+$v = '158';
 $next = ($_SERVER['QUERY_STRING'] ?? '') !== '' && !preg_match('/(^|&)(restablecer|olvido|clave_nueva|salir)=/', $_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
 // Quién está dentro (para el menú, los permisos de la interfaz y rellenar solo «quién lo enseña», el origen de los enlaces…)
 $yo = pebai_yo() ?? ['usuario' => '', 'nombre' => 'Equipo', 'rol' => 'admin'];

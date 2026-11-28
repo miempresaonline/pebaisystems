@@ -14,7 +14,7 @@ if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
 }
 
 const PLAN_DESDE = '2026-11-30';   // lunes de la primera semana
-const PLAN_SEMANAS = 5;            // 30/11 – 3/1
+const PLAN_SEMANAS = 4;            // 30/11 – 27/12 (la semana del 28/12 es de descanso y grabación)
 const PLAN_AUTORES = ['daniel', 'adrian'];
 const PLAN_TIPOS = ['video', 'carrusel'];
 const PLAN_CIFRAS = ['vistas', 'comentarios', 'emails', 'consultorias'];
@@ -118,6 +118,9 @@ function plan_semilla(PDO $db): void
 function plan_estado(): array
 {
     $db = plan_db();
+    // Lo que quede fuera del calendario (p. ej. la antigua semana 5) vuelve al banco
+    $fin = date('Y-m-d', strtotime(PLAN_DESDE . ' +' . (PLAN_SEMANAS * 7 - 1) . ' days'));
+    $db->prepare('UPDATE plan_piezas SET fecha = NULL WHERE fecha > ?')->execute([$fin]);
     $piezas = $db->query('SELECT id, tipo, autor, codigo, titulo, palabra, regalo, fecha, orden, hecho, cambio_at, cambio_por FROM plan_piezas ORDER BY orden, id')->fetchAll();
     foreach ($piezas as &$p) {
         foreach (['id', 'regalo', 'orden', 'hecho'] as $k) {

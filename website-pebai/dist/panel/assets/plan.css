@@ -134,3 +134,6 @@ body.pl-arrastrando,body.pl-arrastrando *{cursor:grabbing!important;user-select:
   .pl-bar div{grid-column:1/-1;order:3}
 }
 @media (prefers-reduced-motion:reduce){.pl-ring-v,.pl-bar i,.pl-prog i,.pl-p{transition:none}}
+
+.pl-descanso{margin:0 0 18px;padding:12px 16px;border:1px dashed var(--line,rgba(255,255,255,.16));border-radius:14px;color:var(--muted,#9a9aa8);font-size:13px}
+.pl-descanso b{color:var(--text,#fff)}

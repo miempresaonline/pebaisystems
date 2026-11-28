@@ -96,6 +96,11 @@ function cabecera() {
       <div class="pl-rep"><span class="daniel"><i></i>Dani: 2 vídeos, 1 carrusel y 3 historias (lun, mié y vie)</span><span class="adrian"><i></i>Adrián: 2 vídeos, 1 carrusel y 3 historias (mar, jue y dom)</span></div></div>
   </section>`;
 }
+function descanso() {
+  const l = masDias(D.desde, D.semanas * 7);
+  return `<div class="pl-descanso"><b>${corta(l)} – ${corta(masDias(l, 6))}</b> · Semana de descanso: grabar los vídeos de enero.</div>`;
+}
+
 function semanaHtml(sem) {
   const c = cuentaSemana(sem), cif = D.cifras[sem.lunes] || {};
   const esta = sem.dias.includes(D.hoy);
@@ -120,7 +125,7 @@ function banco() {
 function pintar() {
   if (!D || document.body.dataset.page !== 'plan') return;
   const y = window.scrollY;
-  raiz.innerHTML = cabecera() + semanas().map(semanaHtml).join('') + banco();
+  raiz.innerHTML = cabecera() + semanas().map(semanaHtml).join('') + descanso() + banco();
   window.scrollTo(0, y);
 }
 
