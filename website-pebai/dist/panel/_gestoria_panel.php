@@ -197,7 +197,7 @@ NIF: <?= gs_h($f['cliente_nif'] ?: '—') ?>
 
 /* ------------------------------------------------------------ Acciones --- */
 $gsAcciones = ['gestoria_ajustes', 'gestoria_factura_guardar', 'gestoria_factura_cobrar', 'gestoria_factura_anular', 'gestoria_factura_borrar',
-               'gestoria_gasto_guardar', 'gestoria_gasto_borrar', 'gestoria_pacto_subir'];
+               'gestoria_gasto_guardar', 'gestoria_gasto_borrar', 'gestoria_pacto_subir', 'gestoria_pacto_borrar'];
 if ($auth && in_array($_POST['action'] ?? '', $gsAcciones, true)) {
     pebai_solo_admin();   // facturas, gastos, Mis datos y subir pactos: solo Daniel (los socios ven y descargan los pactos)
     if (!hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
@@ -235,6 +235,25 @@ if ($auth && in_array($_POST['action'] ?? '', $gsAcciones, true)) {
                 $ind[$a] = ['titulo' => $t, 'fecha' => date('Y-m-d')];
                 file_put_contents("$dir/pactos.json", json_encode($ind, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
                 json_out(['ok' => true, 'archivo' => $a]);
+            case 'gestoria_pacto_borrar':
+                // Solo Daniel (28/11). No se borra del todo: pasa a private/documentos/pactos/papelera, fuera del panel
+                pebai_solo_admin();
+                $a = basename((string)($_POST['archivo'] ?? ''));
+                $dir = gs_pactos_dir();
+                if (!preg_match('/^[a-z0-9-]+\.pdf$/', $a) || !is_file("$dir/$a")) {
+                    json_out(['ok' => false, 'error' => 'Ese pacto ya no está.'], 404);
+                }
+                $pap = "$dir/papelera";
+                if (!is_dir($pap)) {
+                    @mkdir($pap, 0700, true);
+                }
+                if (!rename("$dir/$a", "$pap/" . date('Ymd-His') . "-$a")) {
+                    json_out(['ok' => false, 'error' => 'No se ha podido quitar.'], 500);
+                }
+                $ind = gs_pactos_indice();
+                unset($ind[$a]);
+                file_put_contents("$dir/pactos.json", json_encode($ind, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+                json_out(['ok' => true]);
             case 'gestoria_ajustes':
                 $v = [];
                 foreach (['nombre' => 120, 'direccion' => 200, 'ciudad' => 120, 'email' => 120, 'telefono' => 30, 'pie' => 500] as $k => $max) {

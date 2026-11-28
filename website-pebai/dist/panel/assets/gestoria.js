@@ -361,7 +361,7 @@ function pactos() {
       <span class="pbx-ico" style="--c:var(--violet-2)">${ico(doc)}</span>
       <div><b>${esc(d.titulo)}</b><small>${esc(fecha(d.fecha))} · ${d.kb >= 1024 ? (d.kb / 1024).toFixed(1).replace('.', ',') + ' MB' : d.kb + ' KB'}</small></div>
       <a class="pbx-btn sm" href="${BASE}?pacto=${encodeURIComponent(d.archivo)}" target="_blank" rel="noopener">Ver</a>
-      <a class="pbx-btn sm ghost" href="${BASE}?pacto=${encodeURIComponent(d.archivo)}&descargar=1">Descargar</a>
+      <a class="pbx-btn sm ghost" href="${BASE}?pacto=${encodeURIComponent(d.archivo)}&descargar=1">Descargar</a>${SOCIO ? '' : `<button type="button" class="pbx-btn sm ghost rojo" data-borrar-pacto="${esc(d.archivo)}" data-titulo="${esc(d.titulo)}">Eliminar</button>`}
     </article>`).join('')}</div>` : '<p class="pbx-vacio">Todavía no hay ningún pacto guardado.</p>'}
   </section>
   ${SOCIO ? '' : `<details class="pbx-pleg gs-pac-subir"><summary>Añadir un pacto o una versión nueva</summary><div class="pbx-pleg-in">
@@ -470,6 +470,7 @@ raiz.addEventListener('click', (e) => {
     await post('gestoria_gasto_guardar', { ...g, base: centInput(g.base) });
     ui.gasto = null; pintar(); toast('Gasto apuntado');
   });
+  if (d.borrarPacto) return guardar(async () => { if (!confirm(`¿Eliminar «${d.titulo}»? Deja de verse en el panel (queda una copia en la parte privada del servidor).`)) return; await post('gestoria_pacto_borrar', { archivo: d.borrarPacto }); toast('Pacto eliminado'); });
   if (b.id === 'gs-subir-pacto') return guardar(async () => {
     const f = document.getElementById('gs-fpacto'); if (!f.reportValidity()) return;
     const fd = new FormData(f); fd.append('action', 'gestoria_pacto_subir'); fd.append('csrf', D.csrf || app.dataset.csrf);
