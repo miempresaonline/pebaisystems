@@ -6,6 +6,7 @@
  *   POST action=creditos_asignar     → ids + persona ('' = sin asignar). Un socio solo se asigna a sí mismo y solo quita lo suyo.
  *   POST action=creditos_sincronizar → leer Higgsfield ahora (como mucho una vez por minuto)
  *   POST action=creditos_inicio      → fecha de inicio del reparto (solo Daniel)
+ *   POST action=creditos_caduca      → fecha en que caducan los créditos, AAAA-MM-DD o vacía para quitarla (solo Daniel)
  * El recuento está en api/_creditos_lib.php; la conexión con Higgsfield, en api/_higgsfield_lib.php y _higgsfield_panel.php.
  */
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
@@ -29,7 +30,7 @@ if ($auth && isset($_GET['creditos'])) {
     json_out(['ok' => true, 'csrf' => csrf(), 'yo' => pebai_cred_yo(), 'admin' => pebai_es_admin(), 'personas' => PEBAI_CRED_PERSONAS] + ['datos' => $est]);
 }
 
-if ($auth && in_array($accion, ['creditos_asignar', 'creditos_sincronizar', 'creditos_inicio'], true)) {
+if ($auth && in_array($accion, ['creditos_asignar', 'creditos_sincronizar', 'creditos_inicio', 'creditos_caduca'], true)) {
     if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) {
         json_out(['ok' => false, 'error' => 'Sesión caducada. Recarga la página.'], 400);
     }
@@ -50,6 +51,17 @@ if ($auth && in_array($accion, ['creditos_asignar', 'creditos_sincronizar', 'cre
         if ($accion === 'creditos_sincronizar') {
             $r = pebai_cred_sincronizar(false, 60);
             json_out(['ok' => true, 'leido' => !empty($r['ok']) && empty($r['saltado']), 'error' => $r['error'] ?? '']);
+        }
+        if ($accion === 'creditos_caduca') {
+            pebai_solo_admin();
+            $f = (string)($_POST['caduca'] ?? '');
+            $r = pebai_cred_poner_caduca($f);
+            if (!$r['ok']) {
+                json_out(['ok' => false, 'error' => $r['error']], $r['code'] ?? 422);
+            }
+            $f = trim($f);
+            pebai_registro('creditos_caduca', 'caduca=' . ($f === '' ? '-' : $f), $f === '' ? 'Créditos de Higgsfield: sin fecha de caducidad' : 'Créditos de Higgsfield: caducan el ' . date('d/m/Y', strtotime($f)));
+            json_out(['ok' => true]);
         }
         if ($accion === 'creditos_inicio') {
             pebai_solo_admin();

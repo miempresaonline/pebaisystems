@@ -420,6 +420,20 @@ function pebai_cred_poner_inicio(int $ts): array
     return ['ok' => true];
 }
 
+/**
+ * Fecha en que caducan los créditos (AAAA-MM-DD; '' = no caducan). Solo Daniel (lo comprueba quien llama).
+ * Con la suscripción cancelada, lo que quede en Higgsfield se pierde ese día: la pestaña enseña la cuenta atrás.
+ */
+function pebai_cred_poner_caduca(string $f): array
+{
+    $f = trim($f);
+    if ($f !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) || !checkdate((int)substr($f, 5, 2), (int)substr($f, 8, 2), (int)substr($f, 0, 4)))) {
+        return ['ok' => false, 'error' => 'Fecha no válida.', 'code' => 422];
+    }
+    pebai_cred_set(['caduca' => $f]);
+    return ['ok' => true];
+}
+
 /* ------------------------------------------------------------ Recuento --- */
 
 /** Todo lo que pinta la pestaña Créditos. Cuentas en centésimas para no arrastrar decimales. */
@@ -449,6 +463,7 @@ function pebai_cred_estado(int $limite = 2000): array
     }
     $movs = [];
     $meses = [];
+    $herr = [];
     $todos = $db->query('SELECT id, nombre, creditos, accion, fecha, ts, persona, asignado_por, asignado_at FROM hf_movimientos ORDER BY ts DESC, id DESC')->fetchAll();
     foreach ($todos as $m) {
         $cent = $c($m['creditos']);
@@ -465,6 +480,14 @@ function pebai_cred_estado(int $limite = 2000): array
                 $tot['recargas'] += $cent;
             }
             if ($tipo !== 'recarga') {
+                // Gasto por herramienta (nombre del modelo en Higgsfield), desde el inicio del reparto y por persona
+                $hk = $m['nombre'] !== '' ? $m['nombre'] : '—';
+                $herr[$hk] ??= ['total' => 0, 'daniel' => 0, 'adrian' => 0, '' => 0, 'n' => 0];
+                $herr[$hk]['total'] += -$cent;
+                $herr[$hk][$p] += -$cent;
+                if ($cent !== 0) {
+                    $herr[$hk]['n']++;
+                }
                 $per[$p]['gastado'] += -$cent;   // gasto suma, devolución resta
                 if ($ts >= $lunes) {
                     $per[$p]['semana'] += -$cent;
@@ -501,6 +524,14 @@ function pebai_cred_estado(int $limite = 2000): array
     foreach ($diario as $d => $v) {
         $dias[] = ['dia' => $d, 'daniel' => $cr($v['daniel']), 'adrian' => $cr($v['adrian']), 'sin' => $cr($v[''])];
     }
+    uasort($herr, static fn($x, $y) => $y['total'] <=> $x['total']);
+    $herramientas = [];
+    foreach ($herr as $nom => $h) {
+        if ($h['total'] <= 0) {
+            continue;   // sin gasto neto (p. ej. modelos gratis o devueltos enteros)
+        }
+        $herramientas[] = ['nombre' => (string)$nom, 'total' => $cr($h['total']), 'daniel' => $cr($h['daniel']), 'adrian' => $cr($h['adrian']), 'sin' => $cr($h['']), 'n' => $h['n']];
+    }
     $minTs = $todos ? (int)end($todos)['ts'] : 0;
     krsort($meses);
     return [
@@ -510,12 +541,14 @@ function pebai_cred_estado(int $limite = 2000): array
         'saldo' => $cr($saldo), 'plan' => pebai_cred_get('plan'),
         'leido' => $leido ? date('Y-m-d H:i:s', $leido) : '', 'leido_hace' => $leido ? time() - $leido : null,
         'inicio' => $inicio ? date('Y-m-d\TH:i', $inicio) : '', 'saldo_inicio' => $cr($saldoInicio),
+        'caduca' => pebai_cred_get('caduca'),   // AAAA-MM-DD o '' (añadido el 04/12/2026)
         'historia_desde' => $minTs ? date('Y-m-d H:i', $minTs) : '', 'historia_completa' => pebai_cred_get('historia_completa') !== '',
         'total' => ['base' => $cr($base), 'gastos' => $cr($tot['gastos']), 'devoluciones' => $cr($tot['devoluciones']), 'recargas' => $cr($tot['recargas']),
                     'neto' => $cr($neto), 'esperado' => $cr($esperado), 'diferencia' => $cr($dif), 'cuadra' => abs($dif) < 1,
                     'sin_n' => $per['']['n'], 'sin_creditos' => $cr($per['']['gastado'])],
         'personas' => $personas,
         'diario' => $dias,
+        'herramientas' => $herramientas,   // añadido el 04/12/2026 (gasto por herramienta, de más a menos)
         'meses' => array_keys($meses),
         'movimientos' => $movs, 'total_movimientos' => count($todos),
     ];
