@@ -55,7 +55,7 @@ const ui = { page: 'resumen', periodo: '30', estado: null, fuente: null, opcion:
 const readUrl = () => {
   const u = new URLSearchParams(location.search);
   if (u.get('id')) { ui.sel = Number(u.get('id')); ui.page = 'solicitudes'; }
-  else if (['resumen', 'solicitudes', 'citas', 'conversaciones', 'prospectos', 'mapa', 'qr', 'agentes', 'caja', 'gestoria', 'growth', 'redes', 'plan', 'web', 'gasto'].includes(u.get('tab'))) ui.page = u.get('tab');
+  else if (['resumen', 'solicitudes', 'citas', 'conversaciones', 'prospectos', 'mapa', 'qr', 'agentes', 'caja', 'gestoria', 'creditos', 'growth', 'redes', 'plan', 'web', 'gasto'].includes(u.get('tab'))) ui.page = u.get('tab');
   // ?tab=pactos (Empresa › Pactos, 23/11): es Gestoría abierta en su pestaña Pactos
   else if (u.get('tab') === 'pactos') { ui.page = 'gestoria'; try { sessionStorage.setItem('pb-gs-tab', 'pactos'); } catch (e) { /* nada */ } }
   if (PERIODOS.includes(u.get('periodo'))) ui.periodo = u.get('periodo');

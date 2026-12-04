@@ -155,6 +155,21 @@ try {
 } catch (Throwable $e) {
     pebai_log('VIGILAR AGENTES: ' . $e->getMessage());
 }
+// Empresa › Créditos: saldo y movimientos de Higgsfield al día (si la última lectura tiene más de 5 min). No con las visitas:
+// son varias llamadas a Higgsfield y no deben frenar la web.
+if (!$isTick) {
+    try {
+        require_once __DIR__ . '/_creditos_lib.php';
+        if (pebai_hf_conectado()) {
+            $hf = pebai_cred_sincronizar(false);
+            if (empty($hf['ok'])) {
+                pebai_log('CREDITOS cron: ' . ($hf['error'] ?? 'sin leer'));
+            }
+        }
+    } catch (Throwable $e) {
+        pebai_log('CREDITOS cron: ' . $e->getMessage());
+    }
+}
 // Y deja escritos los próximos mensajes de WhatsApp (la IA lee la web de cada empresa). Solo en el cron, no con las visitas.
 if ($isCli) {
     try {

@@ -77,7 +77,8 @@ const SEC = [
   { id: 'empresa', n: 'Empresa', ic: 'folder', parts: [
     { id: 'caja', n: 'Caja', ic: 'euro', page: 'caja', dato: () => (SOCIO ? 'solo para ver' : 'lo que entra y sale') },
     { id: 'gestoria', n: 'Gestoría', ic: 'doc', page: 'gestoria', dato: () => (SOCIO ? 'tu parte del reparto' : 'facturas e impuestos') },
-    { id: 'pactos', n: 'Pactos', ic: 'pen', page: 'gestoria', sub: 'pactos', dato: () => 'acuerdos firmados' }] },
+    { id: 'pactos', n: 'Pactos', ic: 'pen', page: 'gestoria', sub: 'pactos', dato: () => 'acuerdos firmados' },
+    { id: 'creditos', n: 'Créditos', ic: 'coin', page: 'creditos', dato: () => datoCreditos() }] },
   { id: 'agentes', n: 'Agentes', ic: 'bot', parts: [
     { id: 'agentes', n: 'Agentes', ic: 'bot', page: 'agentes', dato: () => estadoAgentes() },
     { id: 'gasto', n: 'Gasto IA', ic: 'coin', page: 'gasto', soloAdmin: true, dato: () => 'lo que cuesta la IA' }] },
@@ -90,6 +91,8 @@ const partes = (s) => s.parts.filter(existe);
 const visibles = (s) => partes(s).filter((p) => !p.oculta);
 const liveEl = () => document.getElementById('pb-ag-live');
 const apagados = () => { const l = liveEl(); return !l || l.dataset.s !== 'ok'; };
+// Empresa › Créditos: el saldo de Higgsfield guardado (lo pone index.php y lo renueva creditos.js en #page-creditos)
+function datoCreditos() { const s = (document.getElementById('page-creditos') || {}).dataset?.saldo; return s != null && s !== '' && isFinite(+s) ? new Intl.NumberFormat('es-ES', { useGrouping: 'always' }).format(Math.round(+s)) + ' créditos' : 'saldo de Higgsfield'; }
 function estadoAgentes() { const l = liveEl(); if (!l || !l.dataset.s) return 'apagados'; const t = (l.title || '').replace(/^WhatsApp:\s*/, ''); return l.dataset.s === 'ok' ? (t || 'en marcha') : 'apagados'; }
 
 /* ============ contadores vivos ============ */
