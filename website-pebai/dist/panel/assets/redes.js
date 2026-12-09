@@ -405,19 +405,20 @@ async function accesos() {
   const g0 = conG.find((x) => x.usuario) || {};
   const otras = R.filter((x) => x !== ig && x !== tt && !conIg.includes(x) && !conG.includes(x));
   const claves = [];
-  const dato = (etq, v, oculto) => {
+  const dato = (etq, v, oculto, red) => {
     if (!v) return '';
     const k = claves.push(v) - 1;
+    const lapiz = oculto && red && j.admin ? `<button type="button" class="rd-acc-ed" data-edita="${k}" data-red="${red}" title="Cambiar la contraseña" aria-label="Cambiar la contraseña">✏️</button>` : '';
     return `<div class="rd-acc-c"><small>${etq}</small><code ${oculto ? `data-clave="${k}"` : ''}>${oculto ? '••••••••••' : esc(v)}</code>`
-      + (oculto ? `<button type="button" data-ver="${k}" title="Mostrar">Ver</button>` : '') + `<button type="button" data-copia="${k}" title="Copiar">Copiar</button></div>`;
+      + (oculto ? `<button type="button" data-ver="${k}" title="Mostrar">Ver</button>` : '') + `<button type="button" data-copia="${k}" title="Copiar">Copiar</button>${lapiz}</div>`;
   };
   const hijos = (lista) => lista.length ? `<div class="rd-acc-arbol"><small>Con esta cuenta entras en</small><div>${lista.map((x) => `<span class="rd-acc-hijo">${marca(x.icono, 'sm')}<b>${esc(x.red)}</b></span>`).join('')}</div></div>` : '';
   const tarjeta = (logo, titulo, cuerpo) => `<section class="rd-acc-t"><header>${marca(logo)}<b>${titulo}</b></header>${cuerpo}</section>`;
   const html = [
-    ig && tarjeta('instagram', 'Cuenta de Instagram', '<p class="rd-acc-como">Se entra con usuario y contraseña</p>' + dato('Usuario', ig.usuario) + dato('Contraseña', ig.clave, true) + hijos(conIg)),
-    g0.usuario && tarjeta('google', 'Cuenta de Google', '<p class="rd-acc-como">Se entra con Google, usando este correo</p>' + dato('Correo', g0.usuario) + dato('Contraseña', g0.clave, true)
+    ig && tarjeta('instagram', 'Cuenta de Instagram', '<p class="rd-acc-como">Se entra con usuario y contraseña</p>' + dato('Usuario', ig.usuario) + dato('Contraseña', ig.clave, true, 'instagram') + hijos(conIg)),
+    g0.usuario && tarjeta('google', 'Cuenta de Google', '<p class="rd-acc-como">Se entra con Google, usando este correo</p>' + dato('Correo', g0.usuario) + dato('Contraseña', g0.clave, true, 'google')
       + (g0.nota ? `<p class="rd-acc-n">${esc(g0.nota)}</p>` : '') + hijos(conG)),
-    tt && tarjeta('tiktok', 'TikTok', '<p class="rd-acc-como">Se entra con el número de teléfono</p>' + dato('Teléfono', tt.usuario) + dato('Contraseña', tt.clave, true)
+    tt && tarjeta('tiktok', 'TikTok', '<p class="rd-acc-como">Se entra con el número de teléfono</p>' + dato('Teléfono', tt.usuario) + dato('Contraseña', tt.clave, true, 'tiktok')
       + '<p class="rd-acc-av">No usar Google: crearía otra cuenta con otro número.</p>'),
   ].filter(Boolean).join('');
   const pie = otras.map((x) => `<span class="rd-acc-otra">${marca(x.icono, 'xs')}<b>${esc(x.red)}</b> ${esc(x.nota || x.como || '')}</span>`).join('');
@@ -433,9 +434,37 @@ async function accesos() {
     if (e.target === ov || e.target.closest('.rd-acc-x')) { cierra(); return; }
     const v = e.target.closest('[data-ver]');
     if (v) { const c = ov.querySelector(`[data-clave="${v.dataset.ver}"]`), ver = v.textContent === 'Ver'; c.textContent = ver ? claves[+v.dataset.ver] : '••••••••••'; v.textContent = ver ? 'Ocultar' : 'Ver'; return; }
+    const ed = e.target.closest('[data-edita]');
+    if (ed) { editaClave(ed); return; }
     const cp = e.target.closest('[data-copia]');
     if (cp) navigator.clipboard.writeText(claves[+cp.dataset.copia]).then(() => { cp.textContent = 'Copiado'; setTimeout(() => { cp.textContent = 'Copiar'; }, 1500); }).catch(() => {});
   });
+  /* Lápiz: la fila pasa a un campo de contraseña; al guardar va al servidor (solo Daniel) y se queda en el archivo privado. */
+  function editaClave(b) {
+    const fila = b.closest('.rd-acc-c'), k = +b.dataset.edita, antes = fila.innerHTML;
+    const etq = fila.querySelector('small').textContent;
+    fila.innerHTML = `<small>${esc(etq)}</small><input type="password" class="rd-acc-in-c" autocomplete="new-password" placeholder="Contraseña nueva" aria-label="Contraseña nueva">`
+      + '<button type="button" class="rd-acc-ok">Guardar</button><button type="button" class="rd-acc-no">Cancelar</button>';
+    const inp = fila.querySelector('input'), ok = fila.querySelector('.rd-acc-ok');
+    const vuelve = (msg) => { fila.innerHTML = antes; if (msg) { const c = fila.querySelector('code'); c.textContent = msg; setTimeout(() => { c.textContent = '••••••••••'; }, 1800); } };
+    const guarda = async () => {
+      const clave = inp.value;
+      if (!clave) { inp.focus(); return; }
+      ok.disabled = true; ok.textContent = 'Guardando…';
+      try {
+        const r = await fetch(BASE, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams({ action: 'redes_accesos_clave', csrf: j.csrf, red: b.dataset.red, clave }) });
+        if (r.status === 401) { pbCaduca(); return; }
+        const x = await r.json();
+        if (!x.ok) throw new Error(x.error || 'No se ha podido guardar.');
+        claves[k] = clave;
+        vuelve('Guardada ✓');
+      } catch (err) { ok.disabled = false; ok.textContent = 'Guardar'; inp.setCustomValidity(err.message); inp.reportValidity(); setTimeout(() => inp.setCustomValidity(''), 2500); }
+    };
+    ok.addEventListener('click', guarda);
+    fila.querySelector('.rd-acc-no').addEventListener('click', () => vuelve());
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') guarda(); if (e.key === 'Escape') { e.stopPropagation(); vuelve(); } });
+    inp.focus();
+  }
   document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on')); ov.querySelector('.rd-acc-x').focus();
 }
 

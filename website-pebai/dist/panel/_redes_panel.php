@@ -415,7 +415,45 @@ if ($auth && isset($_GET['redes_accesos'])) {
     header('Cache-Control: no-store, private');
     $f = pebai_private_dir() . '/redes_accesos.json';
     $acc = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
-    json_out(['ok' => true, 'redes' => is_array($acc['redes'] ?? null) ? $acc['redes'] : []]);
+    json_out(['ok' => true, 'csrf' => csrf(), 'admin' => pebai_es_admin(), 'redes' => is_array($acc['redes'] ?? null) ? $acc['redes'] : []]);
+}
+
+// Cambiar una contraseña desde la ventana «Accesos» (lápiz). Solo Daniel. 'red' = nombre de la red, o 'google' para
+// todas las que entran con la misma cuenta de Google. La contraseña nunca va al registro, solo qué red se cambió.
+if ($auth && $accion === 'redes_accesos_clave') {
+    if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) {
+        json_out(['ok' => false, 'error' => 'Sesión caducada. Recarga la página.'], 400);
+    }
+    pebai_solo_admin();
+    $red = mb_strtolower(trim((string)($_POST['red'] ?? '')));
+    $clave = (string)($_POST['clave'] ?? '');
+    if ($red === '' || $clave === '' || mb_strlen($clave) > 200) {
+        json_out(['ok' => false, 'error' => 'Escribe la contraseña nueva.'], 422);
+    }
+    $f = pebai_private_dir() . '/redes_accesos.json';
+    $acc = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
+    if (!is_array($acc['redes'] ?? null)) {
+        json_out(['ok' => false, 'error' => 'No hay accesos guardados.'], 404);
+    }
+    $n = 0;
+    foreach ($acc['redes'] as &$x) {
+        $es = $red === 'google' ? (($x['google'] ?? false) === true && !empty($x['usuario'])) : mb_strtolower((string)($x['red'] ?? '')) === $red;
+        if ($es) {
+            $x['clave'] = $clave;
+            $n++;
+        }
+    }
+    unset($x);
+    if ($n === 0) {
+        json_out(['ok' => false, 'error' => 'No encuentro esa cuenta.'], 404);
+    }
+    @copy($f, $f . '.anterior');
+    if (file_put_contents($f, json_encode($acc, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX) === false) {
+        json_out(['ok' => false, 'error' => 'No se ha podido guardar.'], 500);
+    }
+    @chmod($f, 0600);
+    @chmod($f . '.anterior', 0600);
+    json_out(['ok' => true]);   // el registro general del panel ya apunta la acción (sin el contenido)
 }
 
 if ($auth && isset($_GET['redes'])) {
