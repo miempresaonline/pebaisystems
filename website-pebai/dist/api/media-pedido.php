@@ -92,7 +92,9 @@ if ($accion === 'marca') {
 }
 
 /* ------------------------------------------------------------------ pedido */
-if (!empty($d['website'])) {               // trampa anti-bots
+// Trampas anti-bots: campo oculto relleno, sin ningún toque humano o enviado en menos de 2,5 s.
+// Se responde «ok» para que el bot no sepa que se le ha parado.
+if (!empty($d['website']) || empty($d['h']) || (int)($d['t'] ?? 0) < 2500) {
     media_responder(200, ['ok' => true, 'id' => 0, 'k' => '']);
 }
 $pack = $d['pack'] ?? '';
@@ -109,15 +111,12 @@ $nombre = $str($d['nombre'] ?? '', 120);
 $empresa = $str($d['empresa'] ?? '', 120);
 $whatsapp = $str($d['whatsapp'] ?? '', 30);
 $email = $str($d['email'] ?? '', 160);
-if ($nombre === '' || $empresa === '') {
-    media_responder(422, ['ok' => false, 'error' => 'Falta tu nombre o el de tu negocio.']);
+foreach ([media_filtro_nombre($nombre), media_filtro_empresa($empresa), media_filtro_whatsapp($whatsapp), media_filtro_email($email)] as $fallo) {
+    if ($fallo !== '') {
+        media_responder(422, ['ok' => false, 'error' => $fallo]);
+    }
 }
-if (strlen(preg_replace('/\D+/', '', $whatsapp)) < 9) {
-    media_responder(422, ['ok' => false, 'error' => 'Revisa tu WhatsApp.']);
-}
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    media_responder(422, ['ok' => false, 'error' => 'Revisa tu email.']);
-}
+$email = mb_strtolower($email);
 if (empty($d['privacidad'])) {
     media_responder(422, ['ok' => false, 'error' => 'Acepta la política de privacidad para seguir.']);
 }
@@ -130,6 +129,15 @@ $q = $db->prepare("SELECT COUNT(*) FROM media_pedidos WHERE ip_hash = ? AND crea
 $q->execute([$ip]);
 if ((int)$q->fetchColumn() >= 5) {
     media_responder(429, ['ok' => false, 'error' => 'Ya hemos recibido tu pedido. Te escribimos por WhatsApp.']);
+}
+
+// El mismo WhatsApp ya reservó en las últimas 2 semanas: no se duplica la plaza
+$movil = media_movil($whatsapp);
+$q = $db->prepare("SELECT COUNT(*) FROM media_pedidos WHERE estado IN ('reservado','pago_pendiente','pagado')
+    AND creado > datetime('now','localtime','-14 days') AND replace(replace(replace(whatsapp,' ',''),'+',''),'-','') IN (?, ?)");
+$q->execute([$movil, '34' . $movil]);
+if ((int)$q->fetchColumn() > 0) {
+    media_responder(200, ['ok' => true, 'id' => 0, 'k' => '', 'repetido' => true]);
 }
 
 [$mes, $luego] = media_precio($pack, $extras);
@@ -185,7 +193,7 @@ try {
         . pebai_email_button('https://panel.pebaisystems.es/', 'Abrir el panel', '#594AF7')
         . '</td></tr>';
     $html = pebai_email_shell('Pedido de PEBAI Media', $empresa . ' quiere ' . $packNom, $cuerpo,
-        'Aún no ha pagado: envíale el enlace de pago y avísale de su alta por WhatsApp en menos de 24 h.');
+        'Aún no ha pagado. Se le pide que confirme por WhatsApp: cuando escriba, mándale el enlace de pago. Si en 48 h no confirma ni paga, la plaza queda libre.');
     $texto = "PEBAI Media · $empresa quiere $packNom\n$nombre · $whatsapp · $email\n$mes €/mes los 3 primeros meses, luego $luego €/mes (+ IVA)\n"
         . ($extrasNom ? 'Extras: ' . implode(', ', $extrasNom) . "\n" : '');
     pebai_smtp_send(pebai_config()['notify_to'], 'PEBAI Media · ' . $empresa . ' · ' . $packNom, $html, $texto);
