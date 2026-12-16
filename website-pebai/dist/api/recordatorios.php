@@ -148,8 +148,12 @@ try {
     pebai_log('AVISOS CRON: ' . $e->getMessage());
 }
 
+// 16/12/2026: Daniel apagó estas dos partes al quitar Agentes y Créditos del panel. Para volver a encenderlas, poner true.
+const PEBAI_CRON_VIGILAR_AGENTES = false;
+const PEBAI_CRON_CREDITOS_HF = false;
+
 // De paso, vigila que el agente de WhatsApp siga vivo (avisa por email si lleva 30 min sin latido)
-try {
+if (PEBAI_CRON_VIGILAR_AGENTES) try {
     require_once __DIR__ . '/_agentes_lib.php';
     pebai_agentes_vigilar();
 } catch (Throwable $e) {
@@ -157,7 +161,7 @@ try {
 }
 // Empresa › Créditos: saldo y movimientos de Higgsfield al día (si la última lectura tiene más de 5 min). No con las visitas:
 // son varias llamadas a Higgsfield y no deben frenar la web.
-if (!$isTick) {
+if (!$isTick && PEBAI_CRON_CREDITOS_HF) {
     try {
         require_once __DIR__ . '/_creditos_lib.php';
         if (pebai_hf_conectado()) {

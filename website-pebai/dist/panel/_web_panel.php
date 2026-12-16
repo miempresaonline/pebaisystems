@@ -1,6 +1,8 @@
 <?php
 /*
- * PEBAI · Panel — Contenido › Web: todo lo que hay publicado en pebaisystems.es, ordenado como un esquema.
+ * PEBAI · Panel — Contenido › Web: lo publicado de las dos marcas, ordenado como un esquema (16/12/2026: dos fichas).
+ *   PEBAI Systems → pebaisystems.es (public_html sin la carpeta media)
+ *   PEBAI Media   → media.pebaisystems.es (public_html/media, páginas .html sueltas) y sus pedidos de media_pedidos
  * Lo incluye panel/index.php después de comprobar la sesión: usa $auth y json_out() de allí.
  *   GET ?web=1 → páginas (de public_html, al momento), enlaces cortos (del .htaccess) y QRs activos, con sus visitas.
  * No hay lista que mantener a mano: una página nueva sale sola en cuanto se sube.
@@ -11,7 +13,7 @@ if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
 }
 
 // Carpetas de public_html que no son páginas (recursos, panel, API, imágenes…)
-const WEB_NO_PAGINAS = ['panel', 'api', 'vendor', 'scratch', 'team', 'casos', 'gbp', 'brand', 'clients', 'video', 'node_modules', '.well-known', 'cgi-bin'];
+const WEB_NO_PAGINAS = ['media', 'panel', 'api', 'vendor', 'scratch', 'team', 'casos', 'gbp', 'brand', 'clients', 'video', 'node_modules', '.well-known', 'cgi-bin'];
 
 /** Título, descripción y si está oculta a Google, leyendo el principio del HTML. */
 function web_meta(string $file): array
@@ -74,6 +76,48 @@ function web_cortos(string $raiz): array
     return $out;
 }
 
+/** Páginas de PEBAI Media: los .html de public_html/media (index.html es «/») y el index.html de sus subcarpetas. */
+function web_media(string $dir): array
+{
+    if (!is_dir($dir)) {
+        return [];
+    }
+    $out = [];
+    foreach (array_merge(glob($dir . '/*.html') ?: [], glob($dir . '/*/index.html') ?: []) as $f) {
+        $rel = substr(str_replace('\\', '/', $f), strlen(str_replace('\\', '/', $dir)));
+        $ruta = $rel === '/index.html' ? '/' : (str_ends_with($rel, '/index.html') ? substr($rel, 0, -10) : $rel);
+        $out[$ruta] = ['ruta' => $ruta, 'modificado' => date('Y-m-d H:i', (int)filemtime($f)), 'sitemap' => false, 'visitas' => null] + web_meta($f);
+    }
+    ksort($out);
+    return array_values($out);
+}
+
+/** Cuántos pedidos de packs hay (tabla media_pedidos de la sesión de PEBAI Media). null si aún no existe. */
+function web_media_pedidos(): ?array
+{
+    try {
+        $lib = dirname(__DIR__) . '/api/_media_lib.php';
+        if (!is_file($lib)) {
+            return null;
+        }
+        require_once $lib;
+        $db = function_exists('media_db_init') ? media_db_init() : pebai_db();
+        $r = ['total' => 0, 'mes' => 0, 'pagados' => 0];
+        foreach ($db->query('SELECT estado, creado FROM media_pedidos')->fetchAll(PDO::FETCH_ASSOC) as $p) {
+            if ($p['estado'] === 'cancelado') {
+                continue;
+            }
+            $r['total']++;
+            $r['mes'] += str_starts_with((string)$p['creado'], date('Y-m')) ? 1 : 0;
+            $r['pagados'] += $p['estado'] === 'pagado' ? 1 : 0;
+        }
+        return $r;
+    } catch (Throwable $e) {
+        pebai_log('WEB PANEL MEDIA: ' . $e->getMessage());
+        return null;
+    }
+}
+
 if ($auth && isset($_GET['web'])) {
     $raiz = dirname(__DIR__);
     $paginas = web_paginas($raiz);
@@ -118,5 +162,6 @@ if ($auth && isset($_GET['web'])) {
     } catch (Throwable $e) {
         pebai_log('WEB PANEL QR: ' . $e->getMessage());
     }
-    json_out(['ok' => true, 'dominio' => 'https://pebaisystems.es', 'paginas' => $paginas, 'cortos' => web_cortos($raiz), 'qrs' => $qrs]);
+    json_out(['ok' => true, 'dominio' => 'https://pebaisystems.es', 'paginas' => $paginas, 'cortos' => web_cortos($raiz), 'qrs' => $qrs,
+              'media' => ['dominio' => 'https://media.pebaisystems.es', 'paginas' => web_media($raiz . '/media'), 'pedidos' => web_media_pedidos()]]);
 }

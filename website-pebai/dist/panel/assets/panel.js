@@ -50,14 +50,16 @@ const stats = (rows) => ({
 
 /* ============ estado ============ */
 const S = { leads: [], citas: [], eventos: new Map(), ahora: new Date(), ahoraUTC: new Date(), csrf: app.dataset.csrf, loaded: false, drawn: false, conocidas: null };
-const ui = { page: 'resumen', periodo: '30', estado: null, fuente: null, opcion: null, canal: null, q: null, dim: 'fuente', sort: { col: 'total', dir: 'desc' }, sel: null, limit: 120 };
+const ui = { page: 'resumen', periodo: '30', estado: null, fuente: null, opcion: null, canal: null, q: null, dim: 'fuente', sort: { col: 'total', dir: 'desc' }, sel: null, limit: 120,
+  marca: '', msel: null, mestado: null };   // bandeja única (16/12/2026): marca '' (todas) · 'systems' · 'media'; msel = pedido de Media abierto
 
 const readUrl = () => {
   const u = new URLSearchParams(location.search);
   if (u.get('id')) { ui.sel = Number(u.get('id')); ui.page = 'solicitudes'; }
-  else if (['resumen', 'solicitudes', 'citas', 'conversaciones', 'prospectos', 'mapa', 'qr', 'agentes', 'caja', 'gestoria', 'creditos', 'growth', 'redes', 'plan', 'web', 'gasto'].includes(u.get('tab'))) ui.page = u.get('tab');
-  // ?tab=pactos (Empresa › Pactos, 23/11): es Gestoría abierta en su pestaña Pactos
-  else if (u.get('tab') === 'pactos') { ui.page = 'gestoria'; try { sessionStorage.setItem('pb-gs-tab', 'pactos'); } catch (e) { /* nada */ } }
+  else if (u.get('m')) { ui.msel = Number(u.get('m')); ui.page = 'solicitudes'; }
+  // 16/12/2026: las páginas quitadas (Captación, Agentes, Redes, Contenido diciembre, Pactos, Créditos, Gasto IA) abren el Resumen
+  else if (['resumen', 'solicitudes', 'citas', 'caja', 'gestoria', 'growth', 'web'].includes(u.get('tab'))) ui.page = u.get('tab');
+  if (['systems', 'media'].includes(u.get('marca'))) ui.marca = u.get('marca');
   if (PERIODOS.includes(u.get('periodo'))) ui.periodo = u.get('periodo');
   ['estado', 'fuente', 'opcion', 'canal', 'q'].forEach((k) => { if (u.get(k)) ui[k] = u.get(k); });
 };
@@ -67,6 +69,8 @@ const writeUrl = () => {
   if (ui.periodo !== '30') u.set('periodo', ui.periodo);
   ['estado', 'fuente', 'opcion', 'canal', 'q'].forEach((k) => { if (ui[k]) u.set(k, ui[k]); });
   if (ui.sel != null) u.set('id', ui.sel);
+  if (ui.msel != null) u.set('m', ui.msel);
+  if (ui.marca && ui.page === 'solicitudes') u.set('marca', ui.marca);
   const qs = u.toString();
   history.replaceState(null, '', BASE + (qs ? '?' + qs : ''));
 };
@@ -140,6 +144,7 @@ async function load() {
   S.todos = j.leads; S.leads = j.leads.filter((l) => l.tipo !== 'cliente'); S.clientes = j.leads.filter((l) => l.tipo === 'cliente'); S.citas = j.citas; S.ahora = parse(j.ahora); S.ahoraUTC = new Date(j.ahora_utc); S.csrf = j.csrf; S.loaded = true;
   S.desfase = isNaN(S.ahoraUTC) ? 0 : S.ahoraUTC.getTime() - Date.now();   // la cuenta atrás de Citas sigue el reloj del servidor
   S.eventos = d3.group(j.eventos || [], (e) => e.lead_id);
+  S.media = Array.isArray(j.media) ? j.media : []; S.mediaInfo = j.media_info || null;
   avisarNuevas();
 }
 async function post(action, fields) {
@@ -158,7 +163,7 @@ const act = async (action, fields, okMsg, btn) => {
 };
 
 /* ============ navegación ============ */
-/* Las secciones nuevas (Captación, Agentes) viven en agentes.js: se enteran del cambio de página por el evento pb:page. */
+/* Los módulos de cada sección se enteran del cambio de página por el evento pb:page. */
 const marcaPagina = (p) => { $$('.pb-page').forEach((s) => s.classList.toggle('on', s.dataset.page === p)); $$('#pb-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.page === p)); document.body.dataset.page = p; document.dispatchEvent(new CustomEvent('pb:page', { detail: p })); };
 const showPage = (p) => { if (!p) return; marcaPagina(p); set({ page: p }); window.scrollTo({ top: 0 }); };
 $('#pb-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showPage(b.dataset.page); });
@@ -206,10 +211,16 @@ const esMovil = () => matchMedia('(max-width: 900px)').matches;
 const openDetail = (id) => {
   id = Number(id);
   if (ui.page !== 'solicitudes') { ui.page = 'solicitudes'; marcaPagina('solicitudes'); window.scrollTo({ top: 0 }); }
-  marcarVista(id); set({ sel: id });
+  marcarVista(id); set({ sel: id, msel: null });
   requestAnimationFrame(() => { const f = $('#so-ficha'); if (!f) return; if (esMovil()) f.scrollIntoView({ block: 'start', behavior: 'smooth' }); else { f.scrollTop = 0; const r = f.getBoundingClientRect(); if (r.top < 0 || r.top > innerHeight * .6) f.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
 };
-const closeDetail = () => { if (ui.sel == null) return; set({ sel: null }); };
+const closeDetail = () => { if (ui.sel == null && ui.msel == null) return; set({ sel: null, msel: null }); };
+const openMedia = (id) => {
+  id = Number(id);
+  if (ui.page !== 'solicitudes') { ui.page = 'solicitudes'; marcaPagina('solicitudes'); window.scrollTo({ top: 0 }); }
+  set({ msel: id, sel: null });
+  requestAnimationFrame(() => { const f = $('#so-ficha'); if (!f) return; if (esMovil()) f.scrollIntoView({ block: 'start', behavior: 'smooth' }); else { f.scrollTop = 0; const r = f.getBoundingClientRect(); if (r.top < 0 || r.top > innerHeight * .6) f.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
+};
 // El cajón antiguo (#pb-drawer) ya no se abre; si sigue en la página, sus botones solo cierran
 { const c = $('#pb-cerrar'), v = $('#pb-veil'); if (c) c.addEventListener('click', closeDetail); if (v) v.addEventListener('click', closeDetail); }
 
@@ -279,6 +290,7 @@ function ping() {
 // La campana (avisos al navegador y al móvil, también con el panel cerrado) vive en buscar.js.
 // Abrir una solicitud desde el buscador o desde un aviso
 document.addEventListener('pb:abrir-lead', (e) => { showPage('solicitudes'); openDetail(Number(e.detail)); });
+document.addEventListener('pb:abrir-media', (e) => { showPage('solicitudes'); openMedia(Number(e.detail)); });
 // En Embudo, cada minuto; en el resto de secciones basta cada 2 min (para el número de solicitudes del menú)
 let ultimaCarga = Date.now();
 setInterval(() => {
@@ -409,16 +421,112 @@ const filaSol = (l, motivo) => {
   const c3 = cita ? `<span class="so-cita">${PBX.ico('calendar')}${E(fechaCorta(cita))}</span>`
     : `<span class="so-quien${l.canal_revisar === '1' ? ' rev' : ''}" style="--c:${CANAL_COLOR[c.clave] || '#3A404D'}">${E(QUIEN[c.dueno] || 'Sin asignar')}</span>`;
   return `<button type="button" class="so-fila${ui.sel === l.id ? ' sel' : ''}${motivo ? ' toca' : ''}" data-id="${l.id}">${caraLead(l)}
-    <span class="so-q"><b>${E(n)}</b><small>${E(sub)}${motivo ? ` · <em>${E(motivo)}</em>` : ''}</small></span>
+    <span class="so-q"><b>${E(n)}${tagMarca('systems')}</b><small>${E(sub)}${motivo ? ` · <em>${E(motivo)}</em>` : ''}</small></span>
     <span class="so-c3">${c3}</span><span class="pbx-pill" style="--c:${EST_COLOR[l.estado] || 'var(--muted)'}">${E(EST_CORTO[l.estado] || l.estado)}</span><time>${E(hace(parse(l.created_at)))}</time></button>`;
 };
+/* ============ PEBAI Media en la bandeja (16/12/2026) ============
+   Los pedidos de media.pebaisystems.es (tabla media_pedidos, la escribe api/media-pedido.php) entran aquí junto a las
+   solicitudes de PEBAI Systems, cada uno con su etiqueta: Systems en violeta y Media en lima. Arriba, el filtro Todas · Systems · Media.
+   Los pedidos solo se leen: su estado lo cambia el pago. */
+const tagMarca = (k) => `<i class="so-tag ${k}">${k === 'media' ? 'Media' : 'Systems'}</i>`;
+const MED_EST = { reservado: ['Plaza reservada', '#B7FF3C'], pago_pendiente: ['Pago pendiente', '#FFB547'], pagado: ['Pagado', '#25D366'], cancelado: ['Cancelado', '#3A404D'] };
+const MED_PASOS = [['reservado', 'Plaza reservada', 'pin'], ['pago_pendiente', 'Pago pendiente', 'euro'], ['pagado', 'Pagados', 'check']];
+const MED_REDES = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', linkedin: 'LinkedIn', youtube: 'YouTube' };
+const capital = (k) => (k ? k[0].toUpperCase() + k.slice(1) : '');
+const packNombre = (k) => ((S.mediaInfo || {}).packs || {})[k] || capital(k) || '—';
+const extraNombre = (k) => ((S.mediaInfo || {}).extras || {})[k] || capital(k);
+const redNombre = (k) => ((S.mediaInfo || {}).redes || MED_REDES)[k] || capital(k);
+const nombreMed = (m) => m.empresa || m.nombre || 'Sin nombre';
+const motivoMed = (m) => (m.estado === 'reservado' ? 'plaza reservada' : m.estado === 'pago_pendiente' ? 'pago pendiente' : '');
+const euroMes = (n) => N(n) + ' €/mes';
+const filtroSys = () => !!(ui.estado || ui.fuente != null || ui.opcion || ui.canal);
+const verSys = () => ui.marca !== 'media' && !ui.mestado;
+const verMed = () => ui.marca !== 'systems' && !filtroSys();
+const filtraMedia = () => {
+  const q = (ui.q || '').toLowerCase();
+  return (S.media || []).filter((m) => (!ui.mestado || m.estado === ui.mestado)
+    && (!q || ['empresa', 'nombre', 'whatsapp', 'email', 'cuenta', 'notas', 'origen', 'pack'].some((k) => String(m[k] || '').toLowerCase().includes(q)) || q.replace('#', '') === 'm' + m.id));
+};
+const filaMed = (m, motivo) => {
+  const n = nombreMed(m), [lbl, col] = MED_EST[m.estado] || [m.estado, 'var(--muted)'];
+  const sub = [m.nombre && m.nombre !== n ? m.nombre : '', m.whatsapp].filter(Boolean).join(' · ');
+  return `<button type="button" class="so-fila med${ui.msel === m.id ? ' sel' : ''}${motivo ? ' toca' : ''}" data-mid="${m.id}"><span class="pbx-av sm" style="--c:${PBX.colorDe(n)}" title="${E(n)}">${E(PBX.ini(n))}</span>
+    <span class="so-q"><b>${E(n)}${tagMarca('media')}</b><small>${E(sub)}${motivo ? ` · <em>${E(motivo)}</em>` : ''}</small></span>
+    <span class="so-c3"><span class="so-pack">${E(packNombre(m.pack))} · ${E(euroMes(m.total_mes))}</span></span><span class="pbx-pill" style="--c:${col}">${E(lbl)}</span><time>${E(hace(parse(m.creado)))}</time></button>`;
+};
+// Arriba, con la marca Media elegida: sus pasos (pulsar uno filtra), los cancelados y los packs
+function drawMediaTop() {
+  const M = S.media || [], cuenta = (k) => M.filter((m) => m.estado === k).length;
+  const llega = { reservado: M.filter((m) => m.estado !== 'cancelado').length, pago_pendiente: M.filter((m) => ['pago_pendiente', 'pagado'].includes(m.estado)).length, pagado: cuenta('pagado') };
+  const pasos = MED_PASOS.map(([k, t, i]) => {
+    const de = M.filter((m) => m.estado === k);
+    return { t, n: de.length, llega: llega[k], s: k === 'reservado' ? llega[k] + ' han pedido un pack' : k === 'pagado' ? 'ya son clientes' : '', c: MED_EST[k][1], i, on: ui.mestado === k, clave: 'm:' + k, caras: de.slice(0, 3).map(nombreMed), mas: Math.max(0, de.length - 3) };
+  });
+  $('#so-etapas').innerHTML = PBX.etapas(pasos);
+  const packs = d3.rollups(M.filter((m) => m.estado !== 'cancelado'), (v) => v.length, (m) => m.pack).sort((a, b) => b[1] - a[1]);
+  const COLP = { presencia: '#3FD5FF', crecimiento: '#B7FF3C', lider: '#FFB547' };
+  const mes = M.filter((m) => m.estado === 'pagado').reduce((t, m) => t + (m.total_mes || 0), 0);
+  $('#so-fuera').innerHTML = `<p class="so-t">Fuera</p><button type="button" class="so-fu${ui.mestado === 'cancelado' ? ' on' : ''}" data-mestado="cancelado" style="--c:#8C8FA3"><span class="pbx-ico sm" style="--c:#8C8FA3">${PBX.ico('x')}</span>Cancelados<b class="pbx-num">${cuenta('cancelado')}</b></button>`
+    + `<p class="so-t">Packs pedidos</p>` + (packs.length ? PBX.split(packs.map(([k, v]) => [v, COLP[k] || '#6A5CFF', packNombre(k)]), false)
+      + `<div class="so-ley">${packs.map(([k, v]) => `<span><i class="so-ley-p" style="--c:${COLP[k] || '#6A5CFF'}"></i>${E(packNombre(k))}<b>${v}</b></span>`).join('')}</div>` : '<p class="pbx-vacio">Aún no hay pedidos.</p>')
+    + (mes ? `<p class="so-t">Pagados al mes</p><p class="so-med-mes"><b>${E(N(mes))} €</b> + IVA</p>` : '');
+}
+function drawFichaMedia(box) {
+  const m = (S.media || []).find((x) => x.id === Number(ui.msel));
+  if (!m) { if (S.loaded) { fichaFirma = ''; box.innerHTML = `<div class="so-fvacia"><b>No existe el pedido de Media #${E(ui.msel)}</b><button class="pbx-btn ghost sm" type="button" data-cerrar>Cerrar</button></div>`; } return; }
+  const firma = JSON.stringify(['m', m]);
+  if (firma === fichaFirma && box.childElementCount) return;
+  fichaFirma = firma; fichaAcc = {};
+  const n = nombreMed(m), [lbl, col] = MED_EST[m.estado] || [m.estado, 'var(--muted)'];
+  let tel = String(m.whatsapp || '').replace(/\D/g, ''); if (tel.length === 9) tel = '34' + tel;
+  const sub = [m.nombre && m.nombre !== n ? m.nombre : '', m.whatsapp, 'pidió ' + hace(parse(m.creado))].filter(Boolean).join(' · ');
+  const bal = [];
+  const b = (ico, c, t, v, ancho) => { if (v == null || v === '') return; bal.push(`<div class="so-bal${ancho ? ' ancho' : ''}"><span class="pbx-ico sm" style="--c:${c}">${PBX.ico(ico)}</span><span><small>${E(t)}</small><b>${v}</b></span></div>`); };
+  b('bars', 'var(--lime)', 'Pack', E(packNombre(m.pack)));
+  b('euro', 'var(--lime)', 'Precio', m.total_mes === m.total_luego ? E(euroMes(m.total_mes)) + ' + IVA' : `${E(euroMes(m.total_mes))} los 3 primeros meses<br><small>luego ${E(euroMes(m.total_luego))} · + IVA</small>`);
+  b('sparkles', 'var(--violet-2)', 'Extras', (m.extras || []).length ? m.extras.map((x) => E(extraNombre(x))).join('<br>') : '', true);
+  b('users', 'var(--cyan)', 'Redes', String(m.redes || '').split(',').filter(Boolean).map((r) => E(redNombre(r))).join(', '));
+  b('user', 'var(--cyan)', 'Cuenta', E(m.cuenta));
+  b('mail', 'var(--muted)', 'Email', m.email ? `<a href="mailto:${E(m.email)}">${E(m.email)}</a>` : '');
+  b('pointer', 'var(--amber)', 'De dónde llega', E(m.origen));
+  b('link', 'var(--muted)', 'Pago (Stripe)', E(m.stripe_ref));
+  const mk = m.marca || {};
+  const marca = [];
+  const fm = (t, v) => { if (v) marca.push(`<div class="so-bal ancho"><span><small>${E(t)}</small><b>${v}</b></span></div>`); };
+  fm('Web', mk.web ? `<a href="${E(/^https?:/.test(mk.web) ? mk.web : 'https://' + mk.web)}" target="_blank" rel="noopener">${E(mk.web.replace(/^https?:\/\//, ''))}</a>` : '');
+  fm('Qué hace', E(mk.que)); fm('Su cliente', E(mk.cliente));
+  fm('Tono', (mk.tono || []).map((t) => E(capital(t))).join(', '));
+  fm('Colores', (mk.colores || []).map((c) => `<i class="so-color" style="--c:${/^#[0-9a-f]{6}$/i.test(c) ? c : '#000'}" title="${E(c)}"></i>`).join(''));
+  fm('Que evitemos', E(mk.evitar));
+  box.innerHTML = `<div class="so-ft">
+      <div class="so-ft-f"><span class="pbx-av xl" style="--c:${PBX.colorDe(n)}">${E(PBX.ini(n))}</span><div class="so-ft-t"><h2>${E(n)}${tagMarca('media')}</h2><p>${E(sub)}</p></div>
+        <button class="pbx-btn ghost ico sm so-cerrar" type="button" data-cerrar title="Cerrar ficha (Esc)" aria-label="Cerrar ficha">${PBX.ico('x')}</button></div>
+      <div class="so-acc">${tel ? `<a class="pbx-btn wa sm" href="https://wa.me/${E(tel)}" target="_blank" rel="noopener">${PBX.logo('wa', 'so-wa-ico')}WhatsApp</a><a class="pbx-btn sm" href="tel:+${E(tel)}">${PBX.ico('phone')}Llamar</a>` : ''}
+        ${m.email ? `<a class="pbx-btn sm" href="mailto:${E(m.email)}">${PBX.ico('mail')}Email</a>` : ''}</div>
+      <div class="so-med-est"><span class="pbx-pill" style="--c:${col}">${E(lbl)}</span><small>${E(m.estado === 'pagado' ? 'Ya es cliente de PEBAI Media' : m.estado === 'cancelado' ? 'Pedido cancelado' : 'El estado cambia solo al pagar')}</small></div>
+    </div>
+    <div class="so-fb"><div class="so-bals">${bal.join('')}</div>
+      ${marca.length ? `<p class="so-t">Su marca</p><div class="so-bals">${marca.join('')}</div>` : ''}
+      ${m.notas ? `<p class="so-t">Notas</p><p class="so-med-notas">${E(m.notas)}</p>` : ''}
+      <p class="so-med-pie">Pedido M${E(m.id)} · ${E(fecha(parse(m.creado)))}</p></div>`;
+}
+
 let solFirma = '';
 function drawSolicitudes() {
   const movil = esMovil();
-  const firma = JSON.stringify([S.leads, S.citas, S.canales, S.recien, ui.estado, ui.fuente, ui.opcion, ui.canal, ui.q, ui.sel, ui.limit, movil]);
+  const firma = JSON.stringify([S.leads, S.media, S.citas, S.canales, S.recien, ui.estado, ui.fuente, ui.opcion, ui.canal, ui.q, ui.sel, ui.limit, movil, ui.marca, ui.mestado, ui.msel]);
   if (firma === solFirma && $('#pb-leads').childElementCount) { colocaFicha(movil); return; }
   solFirma = firma;
   const porEstado = calcPorEstado(), st = stats(S.leads);
+
+  /* ---------- marca: Todas · Systems · Media ---------- */
+  const pg = $('#page-solicitudes'); pg.dataset.marca = ui.marca || 'todas';
+  const nMed = (S.media || []).length;
+  const seg = $('#so-marcas');
+  if (seg) seg.innerHTML = [['', 'Todas', S.leads.length + nMed], ['systems', 'Systems', S.leads.length], ['media', 'Media', nMed]]
+    .map(([k, t, n]) => `<button type="button" role="tab" aria-selected="${ui.marca === k}" class="${ui.marca === k ? 'on' : ''}${k ? ' ' + k : ''}" data-marca="${k}">${k ? '<i></i>' : ''}${t}<em>${N(n)}</em></button>`).join('');
+  if (ui.marca === 'media') drawMediaTop();
+  else {
 
   /* ---------- embudo dibujado ---------- */
   const llega = { nuevo: st.total, contactado: st.contactadas, cita: st.citas, sesion: st.sesiones, cliente: st.clientes };
@@ -440,6 +548,8 @@ function drawSolicitudes() {
     + `<p class="so-t">De dónde llegan</p>` + (S.leads.length ? PBX.split(partes.map((p) => p.slice(0, 3)), false)
     + `<div class="so-ley">${partes.map(([v, , lab, f]) => `<span title="${E(lab)}">${f === 'otros' ? `<span class="pbx-lg st" style="--lgb:#3A404D">${PBX.ico('more')}</span>` : logoOrigen(f)}<b>${v}</b></span>`).join('')}</div>` : '<p class="pbx-vacio">Aún no hay solicitudes.</p>');
 
+  }
+
   /* ---------- filtros ---------- */
   const fuentes = d3.rollups(S.leads, (v) => v.length, (l) => l.fuente).sort((a, b) => b[1] - a[1]);
   fFuente.replaceChildren(new Option('Todas las fuentes', ''), ...fuentes.map(([f, c]) => new Option((f || 'directo') + ' (' + c + ')', f || '(directo)')));
@@ -449,7 +559,8 @@ function drawSolicitudes() {
     ...(S.canales || []).map((c) => new Option(c.label + ' (' + S.leads.filter((l) => l.canal_dueno === c.clave).length + ')', c.clave)));
   fCanal.value = ui.canal ?? '';
   if (fQ !== document.activeElement) fQ.value = ui.q ?? '';
-  const activos = [ui.estado && (EST_CORTO[ui.estado] || ui.estado), ui.fuente && 'Fuente: ' + ui.fuente, ui.opcion && (ui.opcion === 'A' ? 'Con presupuesto' : 'Explorando'), ui.canal && (ui.canal === 'revisar' ? 'Canal por revisar' : canalInfo(ui.canal).label), ui.q && '«' + ui.q + '»'].filter(Boolean);
+  fQ.placeholder = ui.marca === 'media' ? 'Buscar empresa, nombre, WhatsApp o email' : 'Buscar empresa, teléfono, notas o #id';
+  const activos = [ui.mestado && (MED_EST[ui.mestado] || [ui.mestado])[0], ui.estado && (EST_CORTO[ui.estado] || ui.estado), ui.fuente && 'Fuente: ' + ui.fuente, ui.opcion && (ui.opcion === 'A' ? 'Con presupuesto' : 'Explorando'), ui.canal && (ui.canal === 'revisar' ? 'Canal por revisar' : canalInfo(ui.canal).label), ui.q && '«' + ui.q + '»'].filter(Boolean);
   $('#so-activo').innerHTML = activos.length ? `<div class="so-activo">${activos.map((a) => `<span class="pbx-chip on">${E(a)}</span>`).join('')}<button type="button" class="pbx-btn ghost sm" data-limpiar>${PBX.ico('x')}Quitar filtros</button></div>` : '';
 
   /* ---------- lista: te toca + el resto ---------- */
@@ -457,14 +568,19 @@ function drawSolicitudes() {
   { const f = $('#so-ficha'); if (f && list.contains(f)) $('#page-solicitudes .so-main').append(f); }   // que el repintado no se lleve la ficha (móvil)
   const porMarcar = leadsPorMarcar();
   const motivo = (l) => l.estado === 'nuevo' ? 'sin revisar' : l.id === S.recien && ui.sel === l.id ? 'revisando ahora' : porMarcar.has(l.id) ? 'marca si asistió' : '';
-  const rows = filtraLeads().sort((a, b) => b.id - a.id);
-  const toca = rows.filter((l) => motivo(l)), otras = rows.filter((l) => !motivo(l));
-  ui.orden = toca.concat(otras).map((l) => l.id);
+  // Las dos marcas juntas, de la más nueva a la más vieja: { l } es de Systems y { m } de Media
+  const rows = (verSys() ? filtraLeads().map((l) => ({ l, d: l.created_at })) : [])
+    .concat(verMed() ? filtraMedia().map((m) => ({ m, d: m.creado })) : [])
+    .sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
+  const mot = (r) => (r.l ? motivo(r.l) : motivoMed(r.m));
+  const fila = (r, conMotivo) => (r.l ? filaSol(r.l, conMotivo ? motivo(r.l) : '') : filaMed(r.m, conMotivo ? motivoMed(r.m) : ''));
+  const toca = rows.filter(mot), otras = rows.filter((r) => !mot(r));
+  ui.orden = toca.concat(otras).filter((r) => r.l).map((r) => r.l.id);
   let h = '';
-  if (!rows.length) h = `<div class="pbx-vacio">${S.loaded ? 'No hay solicitudes con estos filtros.' : ''}</div>`;
-  if (toca.length) h += `<div class="so-grupo">${PBX.ico('alert')}Te toca · ${toca.length}</div><div class="so-lst">${toca.map((l) => filaSol(l, motivo(l))).join('')}</div>`;
+  if (!rows.length) h = `<div class="pbx-vacio">${S.loaded ? (ui.marca === 'media' && !nMed ? 'Aún no ha llegado ningún pedido de PEBAI Media.' : 'No hay solicitudes con estos filtros.') : ''}</div>`;
+  if (toca.length) h += `<div class="so-grupo">${PBX.ico('alert')}Te toca · ${toca.length}</div><div class="so-lst">${toca.map((r) => fila(r, true)).join('')}</div>`;
   if (otras.length) {
-    h += `<div class="so-grupo n">${toca.length ? 'El resto' : 'Solicitudes'} · ${otras.length}</div><div class="so-lst">${otras.slice(0, ui.limit).map((l) => filaSol(l, '')).join('')}</div>`;
+    h += `<div class="so-grupo n">${toca.length ? 'El resto' : 'Solicitudes'} · ${otras.length}</div><div class="so-lst">${otras.slice(0, ui.limit).map((r) => fila(r, false)).join('')}</div>`;
     if (otras.length > ui.limit) h += `<div class="so-mas-filas"><button class="pbx-btn ghost sm" type="button" data-mas>Ver ${N(otras.length - ui.limit)} más</button></div>`;
   }
   list.innerHTML = h;
@@ -473,23 +589,27 @@ function drawSolicitudes() {
 // En escritorio la ficha va en su columna; en el móvil, justo debajo de la fila que se ha tocado
 function colocaFicha(movil) {
   const f = $('#so-ficha'), main = $('#page-solicitudes .so-main'); if (!f || !main) return;
-  if (movil && ui.sel != null) {
-    const fila = $(`#pb-leads .so-fila[data-id="${Number(ui.sel)}"]`);
+  if (movil && (ui.sel != null || ui.msel != null)) {
+    const fila = ui.msel != null ? $(`#pb-leads .so-fila[data-mid="${Number(ui.msel)}"]`) : $(`#pb-leads .so-fila[data-id="${Number(ui.sel)}"]`);
     if (fila) { if (fila.nextElementSibling !== f) fila.after(f); }
     else if (f.parentNode !== $('#pb-leads') || $('#pb-leads').firstElementChild !== f) $('#pb-leads').prepend(f);
   } else if (f.parentNode !== main) main.append(f);
-  f.classList.toggle('vacia', ui.sel == null);
+  f.classList.toggle('vacia', ui.sel == null && ui.msel == null);
 }
 // Clics de la sección (delegados: la lista se repinta entera)
 {
   const pg = $('#page-solicitudes');
   pg.addEventListener('click', (e) => {
     const t = e.target;
-    const et = t.closest('[data-etapa]'); if (et) { const k = et.dataset.etapa; set({ estado: ui.estado === k ? null : k, limit: 120 }); return; }
+    const mc = t.closest('#so-marcas [data-marca]'); if (mc) { const k = mc.dataset.marca; if (k !== ui.marca) set({ marca: k, estado: null, fuente: null, opcion: null, canal: null, mestado: null, limit: 120 }); return; }
+    const et = t.closest('[data-etapa]'); if (et) { const k = et.dataset.etapa; if (k.startsWith('m:')) { const e2 = k.slice(2); set({ mestado: ui.mestado === e2 ? null : e2, limit: 120 }); return; } set({ estado: ui.estado === k ? null : k, limit: 120 }); return; }
+    const mf = t.closest('[data-mestado]'); if (mf) { const k = mf.dataset.mestado; set({ mestado: ui.mestado === k ? null : k, limit: 120 }); return; }
     const fu = t.closest('.so-fu'); if (fu) { const k = fu.dataset.estado; set({ estado: ui.estado === k ? null : k, limit: 120 }); return; }
-    if (t.closest('[data-limpiar]')) { fQ.value = ''; set({ estado: null, fuente: null, opcion: null, canal: null, q: null, limit: 120 }); return; }
+    if (t.closest('[data-limpiar]')) { fQ.value = ''; set({ estado: null, fuente: null, opcion: null, canal: null, q: null, mestado: null, limit: 120 }); return; }
     if (t.closest('[data-mas]')) { set({ limit: ui.limit + 200 }); return; }
-    const fila = t.closest('.so-fila'); if (fila) { const id = Number(fila.dataset.id); if (ui.sel === id) closeDetail(); else openDetail(id); }
+    const fila = t.closest('.so-fila');
+    if (fila && fila.dataset.mid) { const id = Number(fila.dataset.mid); if (ui.msel === id) closeDetail(); else openMedia(id); return; }
+    if (fila) { const id = Number(fila.dataset.id); if (ui.sel === id) closeDetail(); else openDetail(id); }
   });
 }
 
@@ -749,6 +869,7 @@ let fichaAcc = {};
 const pleg = { notas: false, hist: false };
 function drawDetalle() {
   const box = $('#so-ficha'); if (!box) return;
+  if (ui.msel != null) { drawFichaMedia(box); return; }
   if (ui.sel == null) {
     if (fichaFirma !== 'vacia') { fichaFirma = 'vacia'; fichaAcc = {}; box.innerHTML = `<div class="so-fvacia"><span class="pbx-ico" style="--c:var(--violet-2)">${PBX.ico('doc')}</span><b>Elige una solicitud</b><span>Su ficha se abre aquí.</span></div>`; }
     return;
@@ -911,7 +1032,7 @@ function pintaAnalisis() { const an = $('#pb-analisis'); if (!an || !an.open) re
 function draw() {
   $$('#pb-periodo button').forEach((b) => b.classList.toggle('on', b.dataset.p === ui.periodo));
   // El número del menú avisa solo de lo que falta por revisar; sin nada pendiente, no sale (16/11)
-  { const pend = S.loaded ? S.leads.filter((l) => l.estado === 'nuevo').length : 0, e = $('#pb-leads-n'); e.textContent = pend ? N(pend) : ''; e.style.display = pend ? '' : 'none'; }
+  { const pend = S.loaded ? S.leads.filter((l) => l.estado === 'nuevo').length + (S.media || []).filter((m) => m.estado === 'reservado').length : 0, e = $('#pb-leads-n'); e.textContent = pend ? N(pend) : ''; e.style.display = pend ? '' : 'none'; }
   $('#pb-citas-n').textContent = S.loaded ? N(citasClasificadas().filter((x) => x.tramo === 'proximas').length) : '—';
   if (!S.loaded) return;
   // El resumen de toda la app lo pinta global.js; el análisis del formulario vive en Solicitudes

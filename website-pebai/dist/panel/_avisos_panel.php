@@ -5,7 +5,7 @@
  *   GET  ?push_clave=1               → clave pública VAPID para apuntar este dispositivo
  *   POST action=push_alta (endpoint) → apunta este dispositivo a los avisos · push_baja lo quita · push_prueba manda uno de prueba
  *   POST ?avisos_sw=1 (endpoint)     → lo llama el service worker al recibir un aviso (sin sesión: vale con su suscripción)
- *   GET  ?buscar=texto               → empresas, solicitudes, conversaciones y demos que coinciden
+ *   GET  ?buscar=texto               → solicitudes que coinciden (desde el 16/12/2026, solo el embudo)
  */
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
     http_response_code(404);
@@ -22,6 +22,8 @@ if (isset($_GET['avisos_sw']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // La pastilla de arriba del panel: los últimos avisos (solicitudes, citas, respuestas, demos abiertas) de los últimos 3 días
 // Los socios no ven los avisos técnicos (claves y gasto de IA, web o agentes caídos)
 $avNo = pebai_es_admin() ? "tipo <> 'prueba'" : "tipo NOT IN ('prueba', '" . implode("', '", PEBAI_AVISOS_TECNICOS) . "')";
+// 16/12/2026: Captación salió del panel; sus avisos (demos abiertas, respuestas) siguen guardados pero ya no se enseñan
+$avNo .= " AND tipo NOT IN ('demo', 'respuesta', 'interesado')";
 if ($auth && isset($_GET['avisos_ultimos'])) {
     $q = pebai_avisos_db()->prepare("SELECT id, ts, tipo, titulo, texto, ir FROM avisos WHERE $avNo AND ts >= ? ORDER BY id DESC LIMIT 6");
     $q->execute([date('Y-m-d H:i:s', time() - 3 * 86400)]);
@@ -30,7 +32,7 @@ if ($auth && isset($_GET['avisos_ultimos'])) {
 
 // La actividad del Resumen: todo el historial, por páginas y con filtro por tipo
 if ($auth && isset($_GET['avisos_hist'])) {
-    $grupos = ['demo' => ['demo'], 'resp' => ['respuesta', 'interesado'], 'sol' => ['solicitud'], 'cita' => ['cita'], 'gp' => ['growth']];
+    $grupos = ['sol' => ['solicitud'], 'cita' => ['cita'], 'gp' => ['growth']];
     $g = (string)($_GET['tipo'] ?? '');
     $antes = (int)($_GET['antes'] ?? 0);
     $n = min(50, max(1, (int)($_GET['n'] ?? 20)));
@@ -111,29 +113,6 @@ if ($auth && isset($_GET['buscar'])) {
             $out[] = ['tipo' => 'Solicitud', 'titulo' => $r['empresa'] ?: $r['nombre'], 'sub' => trim($r['nombre'] . ' · ' . $r['estado'] . ' · ' . $dia($r['created_at']), ' ·'), 'ir' => 'lead:' . $r['id']];
         }
     }
-    // WhatsApp: prospectos (si ya se le escribió, se abre su conversación)
-    if (function_exists('pebai_agentes_db')) {
-        foreach ($busca(pebai_agentes_db(), "SELECT id, empresa, telefono, ciudad, nicho, estado, web, enviado_at FROM prospectos WHERE empresa LIKE ? ESCAPE '\\' OR web LIKE ? ESCAPE '\\'"
-                 . ($tel ? ' OR telefono LIKE ?' : '') . " ORDER BY (enviado_at <> '') DESC, id DESC LIMIT 6", $tel ? [$like, $like, $tel] : [$like, $like]) as $r) {
-            $out[] = ['tipo' => $r['enviado_at'] ? 'WhatsApp' : 'Prospecto', 'titulo' => $r['empresa'],
-                      'sub' => trim(($r['ciudad'] ?: '') . ' · ' . $r['nicho'] . ' · ' . ($r['enviado_at'] ? 'escrito el ' . $dia($r['enviado_at']) . ' · ' . $r['estado'] : 'sin escribir'), ' ·'),
-                      'ir' => $r['enviado_at'] ? 'conv:whatsapp:' . $r['id'] : '', 'web' => (string)$r['web'], 'tel' => (string)$r['telefono']];
-        }
-    }
-    // Email
-    if (function_exists('pebai_email_db')) {
-        foreach ($busca(pebai_email_db(), "SELECT id, empresa, email, ciudad, nicho, estado, web FROM email_prospectos WHERE empresa LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR web LIKE ? ESCAPE '\\'"
-                 . " ORDER BY (estado <> 'pendiente') DESC, id DESC LIMIT 5", [$like, $like, $like]) as $r) {
-            $escrito = !in_array($r['estado'], ['pendiente', 'nuevo', ''], true);
-            $out[] = ['tipo' => $escrito ? 'Email' : 'Prospecto email', 'titulo' => $r['empresa'] ?: $r['email'], 'sub' => trim($r['email'] . ' · ' . ($r['ciudad'] ?: '') . ' · ' . $r['estado'], ' ·'),
-                      'ir' => $escrito ? 'conv:email:' . $r['id'] : '', 'web' => (string)$r['web']];
-        }
-    }
-    // Demos
-    require_once dirname(__DIR__) . '/api/_demos_lib.php';
-    foreach ($busca(pebai_demos_db(), "SELECT slug, empresa, ciudad, visitas, creada FROM demos WHERE empresa LIKE ? ESCAPE '\\' OR web LIKE ? ESCAPE '\\' ORDER BY creada DESC LIMIT 4", [$like, $like]) as $r) {
-        $out[] = ['tipo' => 'Demo', 'titulo' => $r['empresa'], 'sub' => trim(($r['ciudad'] ?: '') . ' · ' . ((int)$r['visitas'] ? 'abierta ' . (int)$r['visitas'] . ' veces' : 'sin abrir') . ' · ' . $dia($r['creada']), ' ·'),
-                  'url' => pebai_demo_url($r['slug']) . '?equipo=1'];
-    }
+    // 16/12/2026: sin prospectos, WhatsApp, email ni demos (Captación salió del panel)
     json_out(['ok' => true, 'r' => array_slice($out, 0, 20)]);
 }

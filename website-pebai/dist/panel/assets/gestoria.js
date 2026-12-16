@@ -26,9 +26,11 @@ const pct = (p) => String(+p).replace('.', ',') + ' %';
 let D = null, firma = '', pintadoCon = null;
 const ui = { tab: 'resumen', form: null, gasto: null };
 try { ui.tab = sessionStorage.getItem('pb-gs-tab') || 'resumen'; } catch (e) { /* nada */ }
+// 16/12/2026: Pactos sale del panel (Daniel lo lleva solo). Los datos siguen en el servidor; la pestaña ya no se enseña.
+if (ui.tab === 'pactos') ui.tab = 'resumen';
 // Cuentas por usuario (17/11/2026): un socio solo tiene «Su parte del reparto» y «Pactos» (ver y descargar)
 const SOCIO = !!(window.PB_YO && window.PB_YO.rol !== 'admin');
-if (SOCIO && !['suparte', 'pactos'].includes(ui.tab)) ui.tab = 'suparte';
+if (SOCIO && !['suparte'].includes(ui.tab)) ui.tab = 'suparte';
 
 async function cargar() {
   const r = await fetch(BASE + '?gestoria=1', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
@@ -56,10 +58,10 @@ function cabecera() {
   if (SOCIO) {
     return `<header class="pbx-cab gs-cab">
     <div><h2 class="pbx-h1">Gestoría, <i>lo tuyo</i></h2></div>
-    <nav class="pb-seg gs-tabs">${[['suparte', 'Su parte del reparto'], ['pactos', 'Pactos']].map(([k, t]) => `<button type="button" data-tab="${k}" class="${ui.tab === k ? 'on' : ''}">${t}</button>`).join('')}</nav>
+    <nav class="pb-seg gs-tabs">${[['suparte', 'Su parte del reparto']].map(([k, t]) => `<button type="button" data-tab="${k}" class="${ui.tab === k ? 'on' : ''}">${t}</button>`).join('')}</nav>
   </header>`;
   }
-  const tabs = [['resumen', 'Resumen'], ['facturas', 'Facturas'], ['reparto', 'Reparto'], ['gastos', 'Gastos'], ['pactos', 'Pactos'], ['datos', 'Mis datos']];
+  const tabs = [['resumen', 'Resumen'], ['facturas', 'Facturas'], ['reparto', 'Reparto'], ['gastos', 'Gastos'], ['datos', 'Mis datos']];
   return `<header class="pbx-cab gs-cab">
     <div><h2 class="pbx-h1">Gestoría, <i>sin sustos</i></h2></div>
     <nav class="pb-seg gs-tabs">${tabs.map(([k, t]) => `<button type="button" data-tab="${k}" class="${ui.tab === k ? 'on' : ''}">${t}</button>`).join('')}</nav>
@@ -417,7 +419,7 @@ function datos() {
 /* ============ pintar y eventos ============ */
 function pintar() {
   if (!D) return;
-  const cuerpo = SOCIO ? ({ suparte: suParte, pactos }[ui.tab] || suParte) : ({ resumen, facturas, reparto, gastos, pactos, datos }[ui.tab] || resumen);
+  const cuerpo = SOCIO ? suParte : ({ resumen, facturas, reparto, gastos, datos }[ui.tab] || resumen);
   pintadoCon = firma;
   raiz.innerHTML = cabecera() + `<div class="gs-cuerpo">${cuerpo()}</div>`;
   if (window.pbSeg) raiz.querySelectorAll('.pb-seg').forEach((x) => window.pbSeg(x));
@@ -429,8 +431,8 @@ window.PB_SUB = window.PB_SUB || {};
 window.PB_SUB.gestoria = {
   get: () => ui.tab,
   set: (t) => {
-    if (SOCIO && !['suparte', 'pactos'].includes(t)) t = 'suparte';
-    if (!SOCIO && t === 'suparte') t = 'resumen';
+    if (SOCIO && !['suparte'].includes(t)) t = 'suparte';
+    if (!SOCIO && (t === 'suparte' || t === 'pactos')) t = 'resumen';
     if (ui.tab === t) return;
     ui.tab = t;
     try { sessionStorage.setItem('pb-gs-tab', t); } catch (x) { /* nada */ }
@@ -442,7 +444,7 @@ const guardar = async (fn) => { try { await fn(); } catch (e) { toast(e.message,
 raiz.addEventListener('click', (e) => {
   const b = e.target.closest('button, [data-ir]'); if (!b || !D) return;
   const d = b.dataset;
-  if (d.tab || d.ir) { ui.tab = d.tab || d.ir; if (SOCIO && !['suparte', 'pactos'].includes(ui.tab)) ui.tab = 'suparte'; try { sessionStorage.setItem('pb-gs-tab', ui.tab); } catch (x) { /* nada */ } pintar(); return; }
+  if (d.tab || d.ir) { ui.tab = d.tab || d.ir; if (SOCIO && !['suparte'].includes(ui.tab)) ui.tab = 'suparte'; try { sessionStorage.setItem('pb-gs-tab', ui.tab); } catch (x) { /* nada */ } pintar(); return; }
   if (b.id === 'gs-nueva') { ui.form = { fecha: D.hoy > D.ajustes.fecha_alta ? D.hoy : D.ajustes.fecha_alta, irpf_pct: D.ajustes.retencion }; pintar(); return; }
   if ('cerrar' in d) { ui.form = null; pintar(); return; }
   if (b.id === 'gs-mas-linea') { ui.form = leerFactura(); ui.form.lineas.push({ c: '', n: 1, p: 0 }); pintar(); return; }

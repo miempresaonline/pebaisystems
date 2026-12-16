@@ -21,27 +21,8 @@ function gl_bloque(callable $fn, string $nombre)
 }
 
 if ($auth && isset($_GET['global'])) {
-    require_once dirname(__DIR__) . '/api/_conversaciones_lib.php';
     $out = ['ok' => true, 'ahora' => date('Y-m-d H:i:s')];
-
-    // Lo que espera a Daniel en Conversaciones
-    $out['salida'] = gl_bloque(static function () {
-        $filas = pebai_conv_datos();
-        $toca = array_filter($filas, static fn($f) => (bool)$f['te_toca']);
-        return [
-            'te_toca' => count($toca),
-            'te_toca_lista' => array_values(array_map(static fn($f) => ['empresa' => $f['empresa'], 'canal' => $f['canal'], 'resumen' => $f['resumen'], 'k' => $f['k'], 'ts' => $f['ultimo_at'] ?? ''], array_slice($toca, 0, 3))),
-            // 17/11: las caras de «y N más» (solo nombre y canal)
-            'resto' => array_values(array_map(static fn($f) => ['empresa' => $f['empresa'], 'canal' => $f['canal']], array_slice($toca, 3, 5))),
-        ];
-    }, 'salida');
-
-    // Agentes: el mismo estado que la oficina, en corto
-    $out['agentes'] = gl_bloque(static function () {
-        // 'ult' (17/11): hora de su último apunte, para saber qué agentes de GEO siguen parados desde el 5/11
-        return array_map(static fn($a) => ['id' => $a['id'], 'dept' => $a['dept'], 'nombre' => $a['nombre'], 'st' => $a['st'], 'motivo' => $a['motivo'], 'hoy' => $a['hoy'], 'cupo' => $a['cupo'], 'unidad' => $a['unidad'], 'ult' => (string)($a['actividad'][0]['ts'] ?? '')],
-            function_exists('of_estado') ? of_estado(pebai_db()) : []);
-    }, 'agentes');
+    // 16/12/2026: sin «Te toca responder» ni Agentes (Captación y Agentes salieron del panel; sus datos siguen en el servidor)
 
     // Una cifra por sección del menú (para las tarjetas del resumen)
     $catorce = static function (PDO $db, string $sql, array $a = []): array {

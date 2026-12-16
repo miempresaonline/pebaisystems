@@ -49,7 +49,9 @@ const ICO = {
 const ico = (n, cls) => `<svg class="${cls || 'pb-i'}" viewBox="0 0 24 24" aria-hidden="true">${ICO[n] || ''}</svg>`;
 const n1 = (n, uno, varios) => `${N(n)} ${n === 1 ? uno : varios}`;
 
-/* ============ las 7 secciones ============ */
+/* ============ las secciones ============ */
+// 16/12/2026 (Daniel lo lleva solo): fuera Captación, Agentes (con Gasto IA), Redes, Contenido diciembre, Pactos y Créditos.
+// Sus datos siguen en el servidor; el diseño de Créditos está guardado en scratch/referencias/creditos-panel/.
 // cnt: id del contador que ya existe (lo rellena cada módulo). pend: ese número es trabajo pendiente y suma en el número de la sección.
 const SEC = [
   { id: 'resumen', n: 'Resumen', ic: 'home', parts: [
@@ -63,25 +65,11 @@ const SEC = [
     { id: 'solicitudes', n: 'Solicitudes', ic: 'doc', page: 'growth', sub: 'solicitudes', cnt: 'pb-gp-n', pend: true,
       dato: (n) => (n ? n1(n, 'nueva', 'nuevas') : 'al día'), origen: (n) => n1(n, 'partner nuevo por revisar', 'partners nuevos por revisar') },
     { id: 'estadisticas', n: 'Estadísticas', ic: 'chart', page: 'growth', sub: 'estadisticas', dato: () => 'cifras y origen' }] },
-  { id: 'captacion', n: 'Captación', ic: 'target', parts: [
-    { id: 'empresas', n: 'Empresas', ic: 'build', page: 'prospectos', cnt: 'pb-pros-n', dato: (n) => (n != null ? n1(n, 'empresa', 'empresas') : 'por nicho y provincia') },
-    { id: 'conversaciones', n: 'Conversaciones', ic: 'chat', page: 'conversaciones', cnt: 'pb-conv-n', pend: true,
-      dato: (n) => (n ? N(n) + ' te toca' : 'todo contestado'), origen: (n) => n1(n, 'conversación espera tu respuesta', 'conversaciones esperan tu respuesta') },
-    { id: 'mapa', n: 'Mapa', ic: 'map', page: 'mapa', dato: () => 'dónde están' },
-    { id: 'qrs', n: 'QRs', ic: 'qr', page: 'qr', dato: () => 'escaneos y enlaces' },
-    { id: 'email', n: 'Email', ic: 'mail', page: 'email', oculta: true, dato: () => 'agente de email' }] },
   { id: 'contenido', n: 'Contenido', ic: 'mega', parts: [
-    { id: 'redes', n: 'Redes', ic: 'share', page: 'redes', dato: () => 'seguidores y publicaciones' },
-    { id: 'plan', n: 'Contenido diciembre', corto: 'Diciembre', ic: 'cal', page: 'plan', dato: () => 'qué toca y quién' },
-    { id: 'web', n: 'Web', ic: 'globe', page: 'web', dato: () => 'visitas y páginas' }] },
+    { id: 'web', n: 'Web', ic: 'globe', page: 'web', dato: () => 'PEBAI Systems y PEBAI Media' }] },
   { id: 'empresa', n: 'Empresa', ic: 'folder', parts: [
     { id: 'caja', n: 'Caja', ic: 'euro', page: 'caja', dato: () => (SOCIO ? 'solo para ver' : 'lo que entra y sale') },
-    { id: 'gestoria', n: 'Gestoría', ic: 'doc', page: 'gestoria', dato: () => (SOCIO ? 'tu parte del reparto' : 'facturas e impuestos') },
-    { id: 'pactos', n: 'Pactos', ic: 'pen', page: 'gestoria', sub: 'pactos', dato: () => 'acuerdos firmados' },
-    { id: 'creditos', n: 'Créditos', ic: 'coin', page: 'creditos', dato: () => datoCreditos() }] },
-  { id: 'agentes', n: 'Agentes', ic: 'bot', parts: [
-    { id: 'agentes', n: 'Agentes', ic: 'bot', page: 'agentes', dato: () => estadoAgentes() },
-    { id: 'gasto', n: 'Gasto IA', ic: 'coin', page: 'gasto', soloAdmin: true, dato: () => 'lo que cuesta la IA' }] },
+    { id: 'gestoria', n: 'Gestoría', ic: 'doc', page: 'gestoria', dato: () => (SOCIO ? 'tu parte del reparto' : 'facturas e impuestos') }] },
 ];
 const AVISO_AGENTES = 'Apagados por Daniel el 19/11';
 const sec = (id) => SEC.find((s) => s.id === id);
@@ -91,9 +79,6 @@ const partes = (s) => s.parts.filter(existe);
 const visibles = (s) => partes(s).filter((p) => !p.oculta);
 const liveEl = () => document.getElementById('pb-ag-live');
 const apagados = () => { const l = liveEl(); return !l || l.dataset.s !== 'ok'; };
-// Empresa › Créditos: el saldo de Higgsfield guardado (lo pone index.php y lo renueva creditos.js en #page-creditos)
-function datoCreditos() { const s = (document.getElementById('page-creditos') || {}).dataset?.saldo; return s != null && s !== '' && isFinite(+s) ? new Intl.NumberFormat('es-ES', { useGrouping: 'always' }).format(Math.round(+s)) + ' créditos' : 'saldo de Higgsfield'; }
-function estadoAgentes() { const l = liveEl(); if (!l || !l.dataset.s) return 'apagados'; const t = (l.title || '').replace(/^WhatsApp:\s*/, ''); return l.dataset.s === 'ok' ? (t || 'en marcha') : 'apagados'; }
 
 /* ============ contadores vivos ============ */
 function cuenta(p) {
@@ -113,7 +98,6 @@ function parteDePagina(page) {
   for (const s of SEC) for (const p of s.parts) {
     if (p.page !== page || !existe(p)) continue;
     if (page === 'growth') { if ((subDe('growth') || 'solicitudes') === p.sub) return [s, p]; continue; }
-    if (page === 'gestoria') { if ((subDe('gestoria') === 'pactos') === (p.sub === 'pactos')) return [s, p]; continue; }
     return [s, p];
   }
   return [SEC[0], SEC[0].parts[0]];
@@ -352,10 +336,10 @@ fly.addEventListener('keydown', (e) => {
 window.addEventListener('scroll', () => { if (fly.classList.contains('on') && !fly.matches(':hover')) cerrarFly(); }, { passive: true });
 
 /* ============ móvil: barra de abajo, mantener pulsado y «Menú» ============ */
-const DOCK = ['resumen', 'clientes', 'captacion', 'empresa', 'menu'];
+const DOCK = ['resumen', 'clientes', 'growth', 'empresa', 'menu'];
 const dock = document.createElement('nav'); dock.className = 'pb-dock'; dock.setAttribute('aria-label', 'Secciones');
 dock.innerHTML = '<span class="pb-dock-act" aria-hidden="true"></span>' + DOCK.map((id) => {
-  if (id === 'menu') return `<button type="button" class="pb-di" data-d="menu" aria-label="Menú con las 7 secciones">${ico('grid')}<span>Menú</span><em class="pb-ri-n" hidden></em></button>`;
+  if (id === 'menu') return `<button type="button" class="pb-di" data-d="menu" aria-label="Menú con todas las secciones">${ico('grid')}<span>Menú</span><em class="pb-ri-n" hidden></em></button>`;
   const s = sec(id);
   return `<button type="button" class="pb-di" data-d="${id}" aria-label="${esc(s.n)}. Mantén pulsado para ver sus partes">${ico(s.ic)}<span>${esc(s.corto || s.n)}</span><em class="pb-ri-n" hidden></em></button>`;
 }).join('');
@@ -459,7 +443,7 @@ if (mainEl) {
 const escribiendo = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 const hayCapa = () => !!($('.pb-bus:not([hidden])') || $('.pb-cj-veil') || $('.pb-yo-menu') || $('.pb-bell-menu') || hoja.classList.contains('on') || document.body.classList.contains('pb-locked'));
 document.addEventListener('keydown', (e) => {
-  if (!/^[1-7]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (!/^[1-9]$/.test(e.key) || !SEC[+e.key - 1] || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (escribiendo(document.activeElement) || escribiendo(e.target) || hayCapa()) return;
   // Va antes que los atajos de la oficina 3D (1–9 abren sus salas): las teclas 1–7 son de las secciones
   e.preventDefault(); e.stopImmediatePropagation();

@@ -266,3 +266,22 @@ button.ci-luego-f:hover{background:var(--panel-2)}
 }
 
 /* 23/11: la lupa es ahora «Saltar a» (secciones, partes y empresas) y sale en todas las secciones, como en la maqueta aprobada */
+
+/* Bandeja única (16/12/2026): etiqueta de marca y filtro Todas · Systems · Media */
+.so-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.so-marcas button{display:inline-flex;align-items:center;gap:6px}
+.so-marcas button i{width:8px;height:8px;border-radius:50%;background:#6A5CFF}
+.so-marcas button.media i{background:#B7FF3C}
+.so-marcas em{font-style:normal;font-size:11px;opacity:.7}
+.so-tag{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:999px;font:800 10px/1.6 var(--sans);font-style:normal;letter-spacing:.02em;vertical-align:2px}
+.so-tag.systems{color:#fff;background:#6A5CFF}
+.so-tag.media{color:#0b0d14;background:#B7FF3C}
+.so-pack{font-size:12px;color:var(--muted)}
+.so-ley-p{width:9px;height:9px;border-radius:3px;background:var(--c);display:inline-block}
+.so-med-mes b{font-size:20px;color:var(--fg-strong)}
+.so-med-est{display:flex;align-items:center;gap:10px;margin-top:10px}
+.so-med-est small{color:var(--muted);font-size:12px}
+.so-med-notas{white-space:pre-wrap;font-size:13px}
+.so-med-pie{font-size:11px;color:var(--muted-2);margin-top:12px}
+.so-color{display:inline-block;width:18px;height:18px;border-radius:6px;background:var(--c);margin-right:5px;border:1px solid var(--line)}
+#page-solicitudes[data-marca="media"] .pb-masfiltros,#page-solicitudes[data-marca="media"] .pb-sol-abajo{display:none}

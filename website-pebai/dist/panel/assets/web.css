@@ -118,3 +118,44 @@
 .wb-rama>header b{flex:1}
 .wb-home b{font-size:22px}
 .wb-n{font-style:normal;font-weight:800;color:var(--violet-2)}
+
+/* Dos fichas, una por marca (16/12/2026). La elegida enseña su esquema debajo. Sin desenfoques: solo color y borde. */
+.wb-marcas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.wb-marca{display:flex;flex-direction:column;gap:12px;text-align:left;padding:18px 18px 16px;border-radius:var(--r);border:1px solid var(--line);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--c) 10%,transparent),var(--panel) 62%);color:var(--fg);font:inherit;cursor:pointer;
+  position:relative;overflow:hidden;transition:border-color .2s,transform .2s var(--ease),opacity .2s}
+.wb-marca::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c);opacity:.35;transition:opacity .2s}
+.wb-marca:hover{transform:translateY(-2px)}
+.wb-marca.on{border-color:color-mix(in srgb,var(--c) 70%,transparent)}
+.wb-marca.on::before{opacity:1}
+.wb-marca:not(.on){opacity:.72}
+.wb-marca:not(.on):hover{opacity:1}
+.wb-marca:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.wb-marca-t{display:flex;align-items:center;gap:12px}
+.wb-marca-i{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--c);color:#0b0d14;flex:none}
+.wb-marca-i .pb-i{width:22px;height:22px}
+.wb-marca-t b{display:block;font-size:18px;color:var(--fg-strong);letter-spacing:-.01em}
+.wb-marca-t small{display:block;font-size:13px;color:var(--muted);font-family:var(--mono,ui-monospace,monospace)}
+.wb-marca-q{font-size:13px;color:var(--muted)}
+.wb-marca-n{display:flex;gap:18px;flex-wrap:wrap}
+.wb-marca-n span{font-size:12px;color:var(--muted)}
+.wb-marca-n b{display:block;font-size:22px;font-weight:800;color:var(--fg-strong);font-variant-numeric:tabular-nums;line-height:1.1}
+.wb-ramas.dos{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px;margin:0 auto}
+.wb-home.media{border-color:rgba(183,255,60,.45);background:linear-gradient(135deg,rgba(183,255,60,.14),var(--panel-2))}
+.wb-home.media .wb-home-i{background:#B7FF3C;color:#0b0d14}
+.wb-home.media small{color:#B7FF3C}
+[data-theme="light"] .wb-home.media small{color:#4f7a00}
+@media (max-width:700px){
+  .wb-marcas{gap:10px}
+  .wb-marca{padding:14px 13px 12px;gap:9px}
+  .wb-marca-q{display:none}
+  .wb-marca-i{width:34px;height:34px;border-radius:11px}
+  .wb-marca-t{gap:9px}
+  .wb-marca-t b{font-size:15px}
+  .wb-marca-t small{font-size:11px;overflow-wrap:anywhere}
+  .wb-marca-n{gap:10px}
+  .wb-marca-n b{font-size:18px}
+  .wb-marca-n span:nth-child(n+3){display:none}
+  .wb-ramas.dos{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.wb-marca{transition:none}.wb-marca:hover{transform:none}}

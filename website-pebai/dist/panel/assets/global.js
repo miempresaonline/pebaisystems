@@ -1,6 +1,6 @@
 /* PEBAI · Panel — Resumen (rediseño 17/11, maqueta aprobada por Daniel): solo lo que Daniel usa.
-   Arriba, una línea con lo que espera hoy. Rejilla: «Te toca responder» (manda, en lima si hay algo, con la cara de cada empresa),
-   Solicitudes de 30 días (cifra, variación y área), Agentes (anillo con un segmento por agente) y la Caja del mes a lo ancho.
+   Arriba, una línea con las citas de hoy. Rejilla: Solicitudes de 30 días (cifra, variación y área) y la Caja del mes.
+   (16/12/2026: fuera «Te toca responder» y Agentes, que eran de Captación.)
    Debajo, la Actividad: chips por tipo, la tira de hoy de 0 a 24 h y la lista por días con el icono de cada tipo; historial completo.
    Datos en index.php?global=1 y ?avisos_hist=1. Todo dato se escapa (PBX.esc) antes de pintarlo. Se repinta solo si cambian los datos. */
 (() => {
@@ -39,7 +39,8 @@ const TIPO = {
   solicitud: ['doc', 'var(--lime)'], cita: ['calendar', 'var(--green)'], interesado: ['flame', 'var(--cyan)'], respuesta: ['chat', 'var(--cyan)'],
   demo: ['eye', 'var(--violet-2)'], growth: ['hand', 'var(--amber)'], ia: ['alert', 'var(--red)'], plazo: ['clock', 'var(--amber)'], sistema: ['alert', 'var(--red)'],
 };
-const GRUPOS = [['', 'Todo', '', 'var(--fg-strong)'], ['demo', 'Demos', 'eye', 'var(--violet-2)'], ['resp', 'Respuestas', 'chat', 'var(--cyan)'],
+// 16/12/2026: sin Demos ni Respuestas (Captación salió del panel)
+const GRUPOS = [['', 'Todo', '', 'var(--fg-strong)'],
   ['sol', 'Solicitudes', 'doc', 'var(--lime)'], ['cita', 'Citas', 'calendar', 'var(--green)'], ['gp', 'Partners', 'hand', 'var(--amber)']];
 const PAGINA = 8, LOTE = 50;
 
@@ -72,33 +73,18 @@ function citasHoy(ci) {
   const h = new Date();
   return ((ci && ci.lista) || []).map(utc).filter((d) => d > h && mismoDia(d, h));
 }
-function lineaResumen(S, ci) {
+function lineaResumen(ci) {
   const nodo = document.getElementById('pb-res-linea'); if (!nodo) return;
-  const h = new Date(), t = S.te_toca || 0, hoy = citasHoy(ci);
+  const h = new Date(), hoy = citasHoy(ci);
   const fecha = `${DIAL[h.getDay()][0].toUpperCase()}${DIAL[h.getDay()].slice(1)} ${h.getDate()} de ${MES[h.getMonth()]}`;
-  const a = t ? `<b>${N(t)} ${t === 1 ? 'empresa espera' : 'empresas esperan'}</b> respuesta` : 'Nadie espera respuesta';
   let b = '';
-  if (hoy.length) b = `tienes <b>${hoy.length} ${hoy.length === 1 ? 'cita' : 'citas'}</b> hoy a las ${hm(hoy[0])}`;
-  else if (ci && ci.siguiente) { const s = utc(ci.siguiente); b = `la próxima cita es el ${DIA[s.getDay()]} ${s.getDate()} a las ${hm(s)}`; }
-  else b = 'no hay citas a la vista';
-  nodo.innerHTML = `${esc(fecha)} · ${a} y ${b}`;
+  if (hoy.length) b = `Tienes <b>${hoy.length} ${hoy.length === 1 ? 'cita' : 'citas'}</b> hoy a las ${hm(hoy[0])}`;
+  else if (ci && ci.siguiente) { const s = utc(ci.siguiente); b = `La próxima cita es el ${DIA[s.getDay()]} ${s.getDate()} a las ${hm(s)}`; }
+  else b = 'No hay citas a la vista';
+  nodo.innerHTML = `${esc(fecha)} · ${b}`;
 }
 
 /* ---------- tarjetas ---------- */
-function tarjetaTeToca(S) {
-  const t = S.te_toca || 0, lista = (S.te_toca_lista || []).slice(0, 3), resto = S.resto || [];
-  const mas = Math.max(0, t - lista.length);
-  const filas = lista.map((x) => {
-    const ts = x.ts || x.ultimo_at;
-    return `<li><button type="button" data-conv="${esc(x.k)}">${P().cara(limpia(x.empresa), P().red(x.canal))}<span><b>${esc(limpia(x.empresa))}</b><small>${esc(x.resumen || (x.canal === 'email' ? 'Ha contestado por email' : 'Ha contestado por WhatsApp'))}</small></span>${ts ? `<time>${esc(cuando(local(ts)))}</time>` : ''}</button></li>`;
-  }).join('');
-  return `<article class="pgx-toca pbx-c pbg-n${t ? ' viva' : ''}" style="--n:0">
-    <header class="pbx-ch"><h3>Te toca responder</h3><button type="button" class="pgx-mini" data-ir="conversaciones">${t ? `Abrir ${t === 1 ? 'la conversación' : 'las ' + N(t)} →` : 'Conversaciones →'}</button></header>
-    <div class="pgx-toca-n"><b data-rueda="${t}">${N(t)}</b><span>${t ? (t === 1 ? 'ha contestado y espera que le escribas' : 'han contestado y esperan que les escribas') : 'Nadie espera respuesta: todo contestado'}</span></div>
-    ${filas ? `<ul class="pgx-cola">${filas}</ul>` : ''}
-    ${mas ? `<button type="button" class="pgx-rs-mas" data-ir="conversaciones">${resto.length ? P().caras(resto.map((r) => limpia(r.empresa)), Math.max(0, mas - resto.length)) : ''}<span>y ${N(mas)} más</span></button>` : ''}
-  </article>`;
-}
 function tarjetaSolicitudes(sol, ci) {
   sol = sol || {}; ci = ci || {};
   const n = sol.mes || 0, sr = sol.sin_revisar || 0;
@@ -118,18 +104,6 @@ function tarjetaSolicitudes(sol, ci) {
       <button type="button" data-ir="citas"><small>Próxima</small><b>${esc(sigTxt)}</b></button>
       ${sol.clientes != null ? `<button type="button" data-ir="solicitudes"><small>Clientes</small><b>${N(sol.clientes)}</b></button>` : ''}
     </div>
-  </article>`;
-}
-function tarjetaAgentes(A) {
-  const orden = A.slice().sort((x, y) => AORD.indexOf(estA(x)) - AORD.indexOf(estA(y)));
-  const tr = A.filter((a) => a.st === 'trabajando').length;
-  const cuenta = {}; orden.forEach((a) => { const e = estA(a); cuenta[e] = (cuenta[e] || 0) + 1; });
-  const err = A.filter((a) => estA(a) === 'error');
-  const ley = AORD.filter((k) => cuenta[k]).map((k) => `<span><i class="pbx-dot r" style="--c:${AST[k][0]}"></i>${AST[k][1]}<b>${cuenta[k]}</b></span>`).join('');
-  return `<article class="pgx-ag pbx-c pbg-n${err.length ? ' mal' : ''}" style="--n:2">
-    <header class="pbx-ch"><h3>Agentes</h3><button type="button" class="pgx-mini" data-ir="agentes">Ver →</button></header>
-    <button type="button" class="pgx-ag-w" data-ir="agentes"><span class="pgx-anillo">${P().anillo(orden.map((a) => AST[estA(a)][0]), `${tr}/${A.length}`, 'trabajando', 10)}</span><span class="pgx-estados">${ley}</span></button>
-    ${err.length ? `<button type="button" class="pgx-aviso" data-ir="agentes">${P().ico('alert')}<span><b>${esc(err.map((a) => a.nombre).join(', '))}</b> ${err.length === 1 ? 'ha fallado' : 'han fallado'}</span></button>` : ''}
   </article>`;
 }
 function tarjetaCaja(C) {
@@ -251,20 +225,20 @@ function draw() {
   if (!G || document.body.dataset.page !== 'resumen' || !P()) return;
   const hr = new Date().getHours(), sal = document.getElementById('pb-saludo');
   if (sal) sal.textContent = hr < 6 ? 'Buenas noches' : hr < 14 ? 'Buenos días' : hr < 21 ? 'Buenas tardes' : 'Buenas noches';
-  const Sx = G.secciones || {}, S = G.salida || {}, C = G.caja, A = (G.agentes || []).filter((a) => a.dept !== 'embudo');
-  lineaResumen(S, Sx.citas);
+  // 16/12/2026: sin «Te toca responder» ni Agentes (Captación y Agentes salieron del panel)
+  const Sx = G.secciones || {}, C = G.caja;
+  lineaResumen(Sx.citas);
   // si nada ha cambiado desde la última vez, no se toca (así no parpadea cada minuto)
-  const firma = JSON.stringify([Sx.solicitudes, Sx.citas, S, C, A.map((a) => [a.st, a.ult, a.nombre])]);
+  const firma = JSON.stringify([Sx.solicitudes, Sx.citas, C]);
   let rej = box.querySelector('.pgx');
   if (!rej) {
-    rej = document.createElement('div'); rej.className = 'pgx';
+    rej = document.createElement('div'); rej.className = 'pgx simple';
     box.append(rej, tarjetaActividad());
     cargaActividad('nuevo');
   }
   if (firma === firmaRes && rej.firstChild) return;
   firmaRes = firma;
-  rej.innerHTML = tarjetaTeToca(S) + tarjetaSolicitudes(Sx.solicitudes, Sx.citas) + (A.length ? tarjetaAgentes(A) : '') + (C ? tarjetaCaja(C) : '');
-  rej.classList.toggle('sin-ag', !A.length);
+  rej.innerHTML = tarjetaSolicitudes(Sx.solicitudes, Sx.citas) + (C ? tarjetaCaja(C) : '');
   rej.querySelectorAll('[data-rueda]').forEach((n) => rueda(n, +n.dataset.rueda));
   primera = false;
 }

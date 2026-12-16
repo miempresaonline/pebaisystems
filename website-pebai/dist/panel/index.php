@@ -6,7 +6,7 @@
  *
  * Sirve igual como raíz del subdominio (carpeta public_html/panel como document root)
  * que en https://pebaisystems.es/panel/ mientras el subdominio no exista: BASE lo decide.
- * Secciones: Embudo (assets/panel.js, datos en ?data=1), Captación y Agentes (assets/agentes.js, datos en ?agentes=1),
+ * Secciones: Embudo (assets/panel.js, datos en ?data=1). Captación y Agentes salieron del panel el 16/12/2026 (sus rutas siguen),
  * Empresa › Caja (assets/caja.js, datos en ?caja=1).
  * Este archivo autentica, sirve los datos y aplica las acciones (POST action=…).
  */
@@ -729,7 +729,32 @@ if ($auth && isset($_GET['data'])) {
     foreach (PEBAI_CANALES as $k => [$label, $dueno]) {
         $canales[] = ['clave' => $k, 'label' => $label, 'dueno' => $dueno];
     }
-    json_out(['ok' => true, 'canales' => $canales, 'conocio' => PEBAI_CONOCIO, 'eventos' => $eventos, 'ahora' => date('Y-m-d H:i:s'), 'ahora_utc' => gmdate('Y-m-d\TH:i:s\Z'), 'csrf' => csrf(), 'leads' => $leads, 'citas' => $citas]);
+    // Bandeja única (16/12/2026): los pedidos de PEBAI Media (tabla media_pedidos, la escribe api/media-pedido.php) entran en Solicitudes
+    // con su etiqueta. Aquí solo se leen. Sin el archivo o sin la tabla, 'media' va vacío y el panel sigue igual.
+    $media = [];
+    $mediaLib = dirname(__DIR__) . '/api/_media_lib.php';
+    if (is_file($mediaLib)) {
+        try {
+            require_once $mediaLib;
+            $mdb = function_exists('media_db_init') ? media_db_init() : $db;
+            $media = $mdb->query('SELECT id, creado, nombre, empresa, whatsapp, email, redes, cuenta, pack, extras, total_mes, total_luego, estado, stripe_ref, origen, notas, marca
+                                  FROM media_pedidos ORDER BY id DESC LIMIT 2000')->fetchAll();
+            foreach ($media as &$m) {
+                $m['id'] = (int)$m['id'];
+                $m['total_mes'] = (int)$m['total_mes'];
+                $m['total_luego'] = (int)$m['total_luego'];
+                $m['extras'] = json_decode((string)$m['extras'], true) ?: [];
+                $m['marca'] = json_decode((string)$m['marca'], true) ?: new stdClass();
+            }
+            unset($m);
+        } catch (Throwable $e) {
+            pebai_log('PANEL MEDIA PEDIDOS: ' . $e->getMessage());
+            $media = [];
+        }
+    }
+    $mediaInfo = defined('MEDIA_PACKS') ? ['packs' => array_map(static fn($p) => $p[0], MEDIA_PACKS), 'extras' => array_map(static fn($x) => $x[0], MEDIA_EXTRAS), 'redes' => MEDIA_REDES] : null;
+    json_out(['ok' => true, 'canales' => $canales, 'conocio' => PEBAI_CONOCIO, 'eventos' => $eventos, 'ahora' => date('Y-m-d H:i:s'), 'ahora_utc' => gmdate('Y-m-d\TH:i:s\Z'), 'csrf' => csrf(), 'leads' => $leads, 'citas' => $citas,
+              'media' => $media, 'media_info' => $mediaInfo]);
 }
 
 /* ------------------------------------------- Datos de Captación y Agentes --- */
@@ -849,7 +874,7 @@ if ($auth && isset($_GET['agentes'])) {
                              'abierta' => $vent['abierta'], 'proxima' => $vent['proxima'] ? date('Y-m-d H:i:s', $vent['proxima']) : '']]);
 }
 
-$v = '162';
+$v = '163';
 $next = ($_SERVER['QUERY_STRING'] ?? '') !== '' && !preg_match('/(^|&)(restablecer|olvido|clave_nueva|salir)=/', $_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
 // Quién está dentro (para el menú, los permisos de la interfaz y rellenar solo «quién lo enseña», el origen de los enlaces…)
 $yo = pebai_yo() ?? ['usuario' => '', 'nombre' => 'Equipo', 'rol' => 'admin'];
@@ -875,19 +900,11 @@ $esAdmin = $yo['rol'] === 'admin';
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= BASE ?>assets/panel.css?v=<?= $v ?>">
-<link rel="stylesheet" href="<?= BASE ?>assets/oficina.css?v=<?= $v ?>">
-<link rel="stylesheet" href="<?= BASE ?>assets/qr.css?v=<?= $v ?>">
-<link rel="stylesheet" href="<?= BASE ?>assets/mapa.css?v=<?= $v ?>">
-<link rel="stylesheet" href="<?= BASE ?>assets/conversaciones.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/global.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/cajas.css?v=<?= $v ?>">
-<link rel="stylesheet" href="<?= BASE ?>assets/redes.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/web.css?v=<?= $v ?>">
-<link rel="stylesheet" href="<?= BASE ?>assets/gasto.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/gestoria.css?v=<?= $v ?>">
-<link rel="stylesheet" href="<?= BASE ?>assets/creditos.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/growth.css?v=<?= $v ?>">
-<link rel="stylesheet" href="<?= BASE ?>assets/plan.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/buscar.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/movil.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/solicitudes.css?v=<?= $v ?>">
@@ -895,8 +912,6 @@ $esAdmin = $yo['rol'] === 'admin';
 <link rel="stylesheet" href="<?= BASE ?>assets/glass.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/pulido.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/nav.css?v=<?= $v ?>">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<link rel="stylesheet" href="<?= BASE ?>assets/email.css?v=<?= $v ?>">
 <script>try{var t=localStorage.getItem('pebai-panel-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>
 /* Si una petición dice «sesión caducada», antes de recargar (y ver otra vez la animación de entrada) se pregunta al servidor:
@@ -978,7 +993,7 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
   <a class="pb-brand" href="<?= BASE ?>" aria-label="Panel PEBAI">
       <img class="pb-mark" src="<?= BASE ?>assets/pebai-mark.png" width="122" height="144" alt=""><svg class="pb-word" viewBox="30 15 700 112" aria-label="PEBAI" role="img"><g fill="currentColor"><g transform="translate(30 15) scale(2.72003 1.55556) translate(-7 72)"><path d="M12.7500 0L7 0L7-72L34.1500-72Q35.2000-72 36.4250-71.9250Q37.6500-71.8500 39-71.6000L39-71.6000Q44.4000-70.7500 48.2750-67.7250Q52.1500-64.7000 54.2000-60.1250Q56.2500-55.5500 56.2500-50.0500L56.2500-50.0500Q56.2500-44.5000 54.2000-39.9250Q52.1500-35.3500 48.2750-32.3250Q44.4000-29.3000 39-28.4500L39-28.4500Q37.6500-28.2500 36.4250-28.1500Q35.2000-28.0500 34.1500-28.0500L34.1500-28.0500L12.7500-28.0500L12.7500 0ZM12.7500-66.4000L12.7500-33.7000L34.0500-33.7000Q34.9500-33.7000 36.1250-33.8000Q37.3000-33.9000 38.5000-34.1000L38.5000-34.1000Q42.4000-34.9000 45-37.2750Q47.6000-39.6500 48.9000-43Q50.2000-46.3500 50.2000-50.0500L50.2000-50.0500Q50.2000-53.7500 48.9000-57.0750Q47.6000-60.4000 45-62.7750Q42.4000-65.1500 38.5000-65.9500L38.5000-65.9500Q37.3000-66.2000 36.1250-66.3000Q34.9500-66.4000 34.0500-66.4000L34.0500-66.4000L12.7500-66.4000Z"/><path d="M113.7500 0L69.2500 0L69.2500-72L113.7500-72L113.7500-66.4000L75-66.4000L75-39.0500L107.7500-39.0500L107.7500-33.4500L75-33.4500L75-5.6000L113.7500-5.6000L113.7500 0Z"/><path d="M158.4000 0L128.7500 0L128.7500-72L156.3000-72Q161.9000-72 166.3750-69.6250Q170.8500-67.2500 173.4250-63.1500Q176-59.0500 176-53.9000L176-53.9000Q176-48.1000 172.8000-43.4750Q169.6000-38.8500 164.3000-37L164.3000-37L164.1000-39.4000Q171.2000-37.2500 175.3750-32.2250Q179.5500-27.2000 179.5500-19.8000L179.5500-19.8000Q179.5500-13.6000 176.8250-9.1750Q174.1000-4.7500 169.3000-2.3750Q164.5000 0 158.4000 0L158.4000 0ZM134.5500-35.1000L134.5500-5.6500L156.5000-5.6500Q161.3000-5.6500 165.1250-7.3000Q168.9500-8.9500 171.1750-12.0500Q173.4000-15.1500 173.4000-19.5500L173.4000-19.5500Q173.4000-23.9000 171.3750-27.4250Q169.3500-30.9500 165.9000-33.0250Q162.4500-35.1000 158.1500-35.1000L158.1500-35.1000L134.5500-35.1000ZM134.5500-66.4500L134.5500-40.6500L156.2500-40.6500Q160-40.6500 163.1250-42.4000Q166.2500-44.1500 168.1000-47.1750Q169.9500-50.2000 169.9500-54.1000L169.9500-54.1000Q169.9500-59.6500 166.0250-63.0500Q162.1000-66.4500 156.2500-66.4500L156.2500-66.4500L134.5500-66.4500Z"/><path d="M193.5500 0L187.4500 0L212.9500-72L220.1000-72L245.6000 0L239.5000 0L215-69L217.9000-69L193.5500 0ZM235-18.1000L198-18.1000L198-23.5500L235-23.5500L235-18.1000Z"/><path d="M264.3500 0L258.6000 0L258.6000-72L264.3500-72L264.3500 0Z"/></g></g></svg>
     </a>
-  <!-- Navegación de 7 secciones (23/11/2026): la pinta assets/nav.js. Debajo, #pb-tabs (oculto) guarda las 14 páginas de siempre y sus contadores. -->
+  <!-- Navegación por secciones (23/11/2026; 16/12 sin Captación, Agentes, Redes, Contenido diciembre, Pactos ni Créditos): la pinta assets/nav.js. Debajo, #pb-tabs (oculto) guarda las páginas y sus contadores. -->
   <nav class="pb-rail" id="pb-rail" aria-label="Secciones del panel"></nav>
   <nav class="pb-nav" id="pb-tabs" hidden aria-hidden="true">
     <div class="grp"><small>Embudo</small>
@@ -987,28 +1002,12 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
       <button data-page="citas" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Citas</span><em id="pb-citas-n">—</em></button>
       <button data-page="growth" type="button"><svg class="pb-i" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg><span>Growth Partner</span><em id="pb-gp-n">—</em></button>
     </div>
-    <div class="grp"><small>Captación</small>
-      <button data-page="conversaciones" type="button"><svg class="pb-i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8 11h8M8 14h5"/></svg><span>Conversaciones</span><em id="pb-conv-n">—</em></button>
-      <button data-page="prospectos" type="button"><svg class="pb-i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></svg><span>Prospectos</span><em id="pb-pros-n">—</em></button>
-      <button data-page="mapa" type="button"><svg class="pb-i" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Mapa</span></button>
-      <button data-page="qr" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h3v4h-3"/></svg><span>QRs</span></button>
-    </div>
     <div class="grp"><small>Contenido</small>
-      <button data-page="redes" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="m10.5 9 4 3-4 3z"/></svg><span>Redes</span></button>
-      <button data-page="plan" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3M8 17h6"/></svg><span>Contenido diciembre</span></button>
       <button data-page="web" type="button"><svg class="pb-i" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v9M12 12H5v4.5M12 12h7v4.5"/></svg><span>Web</span></button>
     </div>
     <div class="grp"><small>Empresa</small>
       <button data-page="caja" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h.01"/><path d="M2 10h20"/><path d="M6 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg><span>Caja</span></button>
       <button data-page="gestoria" type="button"><svg class="pb-i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><span>Gestoría</span></button>
-      <button data-page="creditos" type="button"><svg class="pb-i" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg><span>Créditos</span></button>
-    </div>
-    <div class="grp"><small>Automático</small>
-      <button data-page="agentes" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/></svg><span>Agentes</span><i class="pb-live" id="pb-ag-live" title="Estado de los agentes"></i></button>
-<?php if ($esAdmin): ?>
-      <button data-page="gasto" type="button"><svg class="pb-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/><path d="M12 12h9"/></svg><span>Gasto IA</span></button>
-      <button data-page="agentes" id="pb-nav-control" type="button" hidden><svg class="pb-i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Control de envíos</span></button>
-<?php endif; ?>
     </div>
   </nav>
   <div class="pb-side-foot">
@@ -1040,7 +1039,7 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
 
   <section class="pb-page" id="page-solicitudes" data-page="solicitudes">
     <!-- Rediseño 17/11: el embudo arriba (pulsar un paso filtra), primero lo que te toca, filas de una línea y la ficha al lado (debajo de la fila en el móvil) -->
-    <div class="pbx-cab"><h1 class="pbx-h1">Solicitudes, <i>en marcha</i></h1></div>
+    <div class="pbx-cab so-cab"><h1 class="pbx-h1">Solicitudes, <i>en marcha</i></h1><nav class="pb-seg so-marcas" id="so-marcas" role="tablist" aria-label="Marca"></nav></div>
     <div class="so-top">
       <div id="so-etapas"></div>
       <aside class="pbx-c so-fuera" id="so-fuera"></aside>
@@ -1119,79 +1118,14 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
     <details class="pbx-pleg ci-hist" id="ci-hist"><summary>Citas pasadas <em id="ci-hist-n"></em></summary><div class="pbx-pleg-in"><div class="pb-agenda" id="pb-pasadas"></div></div></details>
   </section>
 
-  <section class="pb-page" id="page-conversaciones" data-page="conversaciones">
-    <div class="pbx-cab pc-cab"><div>
-      <h1 class="pbx-h1">Conversaciones, <i>una a una</i></h1>
-      <p class="pbx-sub">Lo que escriben los agentes y lo que contesta cada empresa. La IA solo lo lee y lo clasifica.</p>
-    </div></div>
-    <div class="pc-etapas" id="pc-etapas"></div>
-    <div class="pc-bar">
-      <div class="pbx-chips una pc-estados" id="pc-estados" role="group" aria-label="Estado"></div>
-      <div class="pc-tools">
-        <div class="pc-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pc-q" type="search" placeholder="Buscar empresa, ciudad…" aria-label="Buscar conversaciones"></div>
-        <div class="pc-mas">
-          <button class="pbx-btn ico" id="pc-filtro" type="button" title="Canal y periodo" aria-label="Canal y periodo" aria-expanded="false" aria-controls="pc-pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></svg><i class="pc-punto" hidden></i></button>
-          <div class="pc-pop" id="pc-pop" hidden>
-            <small>Canal</small>
-            <div class="pb-seg" id="pc-canal" aria-label="Canal"><button data-c="" type="button">Todos</button><button data-c="whatsapp" type="button">WhatsApp</button><button data-c="email" type="button">Email</button></div>
-            <small>Periodo</small>
-            <div class="pb-seg" id="pc-periodo" aria-label="Periodo"><button data-p="hoy" type="button">Hoy</button><button data-p="7" type="button">7 días</button><button data-p="30" type="button">30 días</button><button data-p="todo" type="button">Todo</button></div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="pc-bandeja">
-      <div class="pbx-c pc-lista" id="pc-lista" role="list" aria-label="Conversaciones"></div>
-      <div class="pbx-c pc-panel" id="pc-panel" aria-label="Conversación abierta"></div>
-    </div>
-  </section>
 
-  <section class="pb-page" id="page-prospectos" data-page="prospectos">
-    <div class="pb-pagehead">
-      <div>
-        <div class="pb-eyebrow">Captación · Salida en frío</div>
-        <h1 class="pb-h1">Prospectos, <i>uno a uno</i></h1>
-        <p class="pb-lead">Todas las empresas buenas de cada nicho, en una sola lista. Las que tienen móvil van por <b>WhatsApp</b>; las que solo tienen email, por <b>email</b>. Las descartadas no salen ni cuentan. Quien pide la baja no vuelve a recibir nada.</p>
-      </div>
-      <button class="pb-btn primary big" id="pb-imp-abrir" type="button"><svg class="pb-i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Añadir prospectos</button>
-    </div>
-    <div class="pb-grid k" id="pb-pros-kpis"></div>
-    <div class="pb-card pb-import" id="pb-import" hidden>
-      <div class="hd"><div><h2>Importar lista</h2><p class="note">CSV de Google Sheets o Excel, o pégala tal cual. Columnas: <b>empresa, telefono</b> y, si las tienes, nombre, sector, ciudad, web, origen, notas. Solo entran móviles; los repetidos se ignoran.</p></div>
-        <button class="pb-btn ghost icon" id="pb-imp-cerrar" type="button" title="Cerrar"><svg class="pb-i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-      <form id="pb-imp-form" class="pb-imp-grid">
-        <label class="pb-drop" id="pb-drop">
-          <input type="file" name="archivo" accept=".csv,.tsv,.txt,text/csv" hidden>
-          <svg class="pb-i" viewBox="0 0 24 24"><path d="M12 16V4m0 0 4 4m-4-4-4 4"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-          <b id="pb-drop-t">Suelta aquí el CSV</b><small>o pulsa para elegirlo</small>
-        </label>
-        <textarea name="texto" placeholder="…o pega la lista:&#10;empresa;telefono;sector;ciudad&#10;Clínica Dental Sonrisa;612345678;Clínicas;Valencia"></textarea>
-        <label class="pb-field"><span>De dónde salen los números <em class="req">obligatorio</em></span><input name="origen" required placeholder="Google Maps · ficha pública del negocio" value="Google Maps · ficha pública del negocio"></label>
-        <label class="pb-field"><span>Nombre del lote</span><input name="lote" placeholder="Clínicas Valencia, octubre"></label>
-        <label class="pb-check" style="grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;font-size:13.5px"><input type="checkbox" name="revision" value="1" checked style="width:auto;margin-top:3px"><span><b>Entrar en revisión</b> · el agente no les escribe hasta que las apruebes aquí (botón «Aprobar» o «Aprobar todas»). Desmárcalo solo si la lista ya está revisada.</span></label>
-        <div class="pb-imp-foot"><p class="note">Solo números publicados por la empresa como contacto comercial. Se guarda el origen de cada uno por si alguien pregunta de dónde lo sacamos.</p><button class="pb-btn primary" type="submit">Importar</button></div>
-      </form>
-    </div>
-    <div class="pb-chips" id="pb-pros-chips"></div>
-    <div class="pb-filters">
-      <div class="grow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pb-pros-q" type="search" placeholder="Buscar empresa, teléfono, sector, ciudad…" aria-label="Buscar prospectos"></div>
-      <select id="pb-pros-lote" aria-label="Lote"><option value="">Todos los lotes</option></select>
-    </div>
-    <div class="pb-list" id="pb-pros-list"></div>
-  </section>
 
-  <section class="pb-page" id="page-mapa" data-page="mapa"><div class="pb-mapa" id="pb-mapa"></div></section>
 
-  <section class="pb-page" id="page-qr" data-page="qr"><div class="pb-qr" id="pb-qr"></div></section>
 
-  <section class="pb-page" id="page-redes" data-page="redes"><div class="rd" id="pb-redes"></div></section>
-  <section class="pb-page" id="page-plan" data-page="plan"><div id="pb-plan"></div></section>
   <section class="pb-page" id="page-web" data-page="web"><div class="wb" id="pb-web"></div></section>
 <?php if ($esAdmin): ?>
-  <section class="pb-page" id="page-gasto" data-page="gasto"><div class="ga" id="pb-gasto"></div></section>
 <?php endif; ?>
   <section class="pb-page" id="page-gestoria" data-page="gestoria"><div class="gs" id="pb-gestoria"></div></section>
-  <section class="pb-page" id="page-creditos" data-page="creditos"<?php $credSaldo = function_exists('pebai_cred_saldo_guardado') ? pebai_cred_saldo_guardado() : null; if ($credSaldo !== null): ?> data-saldo="<?= h((string)$credSaldo) ?>"<?php endif; ?>><div class="cr" id="pb-creditos"></div></section>
   <section class="pb-page" id="page-growth" data-page="growth"><div class="gp" id="pb-growth"></div></section>
 
   <section class="pb-page" id="page-caja" data-page="caja">
@@ -1219,41 +1153,6 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
     <div id="pb-cj"></div>
   </section>
 
-  <section class="pb-page" id="page-agentes" data-page="agentes">
-    <div class="pb-of-wrap" id="pb-of">
-      <div class="pb-of-load" id="pb-of-load"><img src="<?= BASE ?>assets/pebai-mark.png" alt=""><span>Conectando con los agentes…</span></div>
-      <div class="pb-of-hud" id="pb-of-hud"></div>
-      <aside class="pb-of-side" id="pb-of-side"><button class="x" id="pb-of-x" type="button" aria-label="Cerrar">×</button><div id="pb-of-sidein"></div></aside>
-      <div class="pb-of-ask" id="pb-of-ask">
-        <div class="pb-of-ans" id="pb-of-ans"></div>
-        <div class="pb-of-sug" id="pb-of-sug"></div>
-        <form class="pb-of-box" id="pb-of-askf"><img src="<?= BASE ?>assets/pebai-mark.png" alt=""><input id="pb-of-q" placeholder="Pregunta a PEBAI sobre cualquier departamento…" autocomplete="off" maxlength="500"><button type="submit">Preguntar</button></form>
-      </div>
-    </div>
-    <div class="pb-ag-ajustes-v" id="pb-ag-ajustes">
-      <button class="pb-btn ghost pb-of-volver" id="pb-of-volver" type="button">← Volver a la oficina</button>
-    <div class="pb-pagehead">
-      <div>
-        <div class="pb-eyebrow">Automático · 24/7 en el servidor</div>
-        <h1 class="pb-h1">Tu equipo <i>que no duerme</i></h1>
-        <p class="pb-lead" id="pb-ag-lead">Los agentes que trabajan solos, por departamento. Aquí ves si están vivos, qué han hecho hoy y a quién han escrito.</p>
-      </div>
-    </div>
-    <div class="pb-dept">
-      <div class="pb-dept-h"><span class="pb-ico lime"><svg class="pb-i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><div><h2>Captación</h2><p>Primer contacto con empresas nuevas</p></div></div>
-      <div id="pb-ag-wa"></div>
-      <div class="pb-grid two pb-soon-row">
-        <div class="pb-card pb-soon"><span class="pb-tile" style="background:linear-gradient(135deg,#6A5CFF,#3FD5FF)"><svg class="pb-i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><div><b>Agente de email</b><small>Secuencias en frío · próximamente</small></div></div>
-      </div>
-    </div>
-    <div class="pb-dept">
-      <div class="pb-dept-h"><span class="pb-ico"><svg class="pb-i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 3v18M3 9h5"/></svg></span><div><h2>Redes</h2><p>Contenido que se publica solo</p></div></div>
-      <div class="pb-grid two pb-soon-row">
-        <div class="pb-card pb-soon"><span class="pb-tile" style="background:linear-gradient(45deg,#F58529,#DD2A7B 45%,#8134AF 75%,#515BD4)"><svg class="pb-i" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="14" rx="2"/><path d="M6 2h14a2 2 0 0 1 2 2v14"/></svg></span><div><b>Agente de carruseles</b><small>Radar diario y diseño automático · próximamente</small></div></div>
-      </div>
-    </div>
-    </div>
-  </section>
 </main>
 </div>
 
@@ -1272,44 +1171,16 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
 <script src="<?= BASE ?>assets/cuenta.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/panel.js?v=<?= $v ?>" defer></script>
 <script>window.PB_TAB = new URLSearchParams(location.search).get('tab');</script>
-<script src="<?= BASE ?>assets/agentes.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/pulido.js?v=<?= $v ?>" defer></script>
-<script src="<?= BASE ?>assets/conversaciones.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/global.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/caja.js?v=<?= $v ?>" defer></script>
-<script src="<?= BASE ?>assets/redes.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/web.js?v=<?= $v ?>" defer></script>
-<script src="<?= BASE ?>assets/gasto.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/gestoria.js?v=<?= $v ?>" defer></script>
-<script src="<?= BASE ?>assets/creditos.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/growth.js?v=<?= $v ?>" defer></script>
-<script src="<?= BASE ?>assets/plan.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/buscar.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/movil.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/glass.js?v=<?= $v ?>" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
-<script src="<?= BASE ?>assets/qr.js?v=<?= $v ?>" defer></script>
-<script src="<?= BASE ?>assets/mapa.js?v=<?= $v ?>" defer></script>
-<script src="<?= BASE ?>assets/email.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/nav.js?v=<?= $v ?>" defer></script>
-<script type="module" src="<?= BASE ?>assets/oficina.js?v=<?= $v ?>"></script>
-<script>
-(() => {
-  const vista = (ajustes) => { document.body.classList.toggle('pb-ag-ajustes', ajustes); try { sessionStorage.setItem('pb-ag-vista', ajustes ? 'ajustes' : 'oficina'); } catch (e) {} document.dispatchEvent(new CustomEvent('pb:agview')); window.scrollTo({ top: 0 }); };
-  const ir = document.getElementById('pb-of-ajustes'), vuelve = document.getElementById('pb-of-volver');
-  if (ir) ir.addEventListener('click', (e) => { e.stopPropagation(); vista(true); });
-  if (vuelve) vuelve.addEventListener('click', () => vista(false));
-  // Menú: «Agentes» abre la oficina; «Control de envíos» va directo al cupo, el horario, la espera y las gráficas
-  const nav = document.querySelector('#pb-tabs button[data-page="agentes"]:not(#pb-nav-control)'), ctl = document.getElementById('pb-nav-control');
-  const marca = () => { const on = document.body.dataset.page === 'agentes'; const aj = document.body.classList.contains('pb-ag-ajustes'); if (nav) nav.classList.toggle('on', on && !aj); if (ctl) ctl.classList.toggle('on', on && aj); };
-  if (nav) nav.addEventListener('click', () => { vista(false); setTimeout(marca, 0); });
-  if (ctl) ctl.addEventListener('click', () => { vista(true); setTimeout(() => { marca(); const t = document.querySelector('.pw-ctl'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); });
-  document.addEventListener('pb:page', () => setTimeout(marca, 0));
-  document.addEventListener('pb:agview', () => setTimeout(marca, 0));
-  // Control de envíos ya va dentro de la ficha de cada agente (pestañas Ajustes y Rendimiento): siempre se abre la oficina
-  try { sessionStorage.removeItem('pb-ag-vista'); } catch (e) {}
-})();
-</script>
 <?php endif; ?>
 </body>
 </html>
