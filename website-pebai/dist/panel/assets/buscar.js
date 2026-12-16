@@ -18,6 +18,7 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 function ir(dest) {
   const [t, a, b] = String(dest || '').split(':');
   if (t === 'lead' && a) { document.dispatchEvent(new CustomEvent('pb:abrir-lead', { detail: Number(a) })); return true; }
+  if (t === 'media' && a) { document.dispatchEvent(new CustomEvent('pb:abrir-media', { detail: Number(a) })); return true; }   // pedido de PEBAI Media (16/12/2026)
   if (t === 'conv' && a && b) { pagina('conversaciones'); setTimeout(() => document.dispatchEvent(new CustomEvent('pb:abrir-conv', { detail: a + ':' + b })), 150); return true; }
   if (t === 'pagina' && a) { pagina(a); return true; }
   return false;

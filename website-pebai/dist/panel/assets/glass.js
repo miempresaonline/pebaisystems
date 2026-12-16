@@ -38,6 +38,7 @@ pill.addEventListener('click', () => {
   const [t, x, y] = ir.split(':');
   const pg = (p) => { const b = nav.querySelector(`button[data-page="${p}"]:not(#pb-nav-control)`); if (b) b.click(); };
   if (t === 'lead') document.dispatchEvent(new CustomEvent('pb:abrir-lead', { detail: Number(x) }));
+  else if (t === 'media') document.dispatchEvent(new CustomEvent('pb:abrir-media', { detail: Number(x) }));   // pedido de PEBAI Media (16/12/2026)
   else if (t === 'conv') { pg('conversaciones'); setTimeout(() => document.dispatchEvent(new CustomEvent('pb:abrir-conv', { detail: x + ':' + y })), 150); }
   else if (t === 'pagina') pg(x);
 });

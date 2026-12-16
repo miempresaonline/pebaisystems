@@ -141,6 +141,7 @@ function etiquetaDia(d) {
 function irAviso(a) {
   const [t, x, y] = String(a.ir || '').split(':');
   if (t === 'lead') document.dispatchEvent(new CustomEvent('pb:abrir-lead', { detail: Number(x) }));
+  else if (t === 'media') document.dispatchEvent(new CustomEvent('pb:abrir-media', { detail: Number(x) }));   // pedido de PEBAI Media (16/12/2026)
   else if (t === 'conv') abreConv(x + ':' + y);
   else if (t === 'pagina') ir(x);
 }
