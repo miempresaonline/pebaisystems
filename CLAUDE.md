@@ -9,6 +9,13 @@ Mapa de proyectos y despliegues: ver `README.md`.
 - Antes de cada commit: revisar la lista de archivos y pasar un escaneo de secretos sobre lo que se va a subir.
 - Nuevas variables de entorno → añadirlas vacías a `.env.example` correspondiente.
 
+## Ahorro de tokens
+- Un chat por tema; al cambiar de tema, `/clear` o chat nuevo.
+- `Grep`/`Glob` antes de `Read`, y leer solo el trozo necesario; no releer archivos.
+- Capturas a escala 0,5; para leer webs, texto en vez de capturas.
+- Sin subagentes ni sesiones nuevas salvo que se pidan. Respuestas cortas.
+- Skills de vídeo apagadas en `.claude/settings.local.json`; encender solo las necesarias en el chat de vídeo.
+
 ## Orden
 - Archivos de prueba, capturas, vídeos y dumps van a `scratch/`, no a la raíz ni a los proyectos.
 - Documentación en `docs/`, ideas de negocio en `ideas/`, scripts de despliegue en `deploy/`.
