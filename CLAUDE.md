@@ -14,7 +14,8 @@ Mapa de proyectos y despliegues: ver `README.md`.
 - `Grep`/`Glob` antes de `Read`, y leer solo el trozo necesario; no releer archivos.
 - Capturas a escala 0,5; para leer webs, texto en vez de capturas.
 - Sin subagentes ni sesiones nuevas salvo que se pidan. Respuestas cortas.
-- Skills de vídeo apagadas en `.claude/settings.local.json`; encender solo las necesarias en el chat de vídeo.
+- Contexto: se autocompacta al 50 %. Solo se memoriza lo que Daniel pide con «memoriza esto».
+- Skills nunca usadas apagadas en `.claude/settings.local.json`; las que se usan no se tocan.
 
 ## Orden
 - Archivos de prueba, capturas, vídeos y dumps van a `scratch/`, no a la raíz ni a los proyectos.
