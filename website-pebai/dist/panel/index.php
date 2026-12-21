@@ -874,7 +874,7 @@ if ($auth && isset($_GET['agentes'])) {
                              'abierta' => $vent['abierta'], 'proxima' => $vent['proxima'] ? date('Y-m-d H:i:s', $vent['proxima']) : '']]);
 }
 
-$v = '164';
+$v = '165';
 $next = ($_SERVER['QUERY_STRING'] ?? '') !== '' && !preg_match('/(^|&)(restablecer|olvido|clave_nueva|salir)=/', $_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
 // Quién está dentro (para el menú, los permisos de la interfaz y rellenar solo «quién lo enseña», el origen de los enlaces…)
 $yo = pebai_yo() ?? ['usuario' => '', 'nombre' => 'Equipo', 'rol' => 'admin'];
@@ -903,7 +903,6 @@ $esAdmin = $yo['rol'] === 'admin';
 <link rel="stylesheet" href="<?= BASE ?>assets/global.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/cajas.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/web.css?v=<?= $v ?>">
-<link rel="stylesheet" href="<?= BASE ?>assets/gestoria.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/growth.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/buscar.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/movil.css?v=<?= $v ?>">
@@ -1007,7 +1006,6 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
     </div>
     <div class="grp"><small>Empresa</small>
       <button data-page="caja" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h.01"/><path d="M2 10h20"/><path d="M6 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg><span>Caja</span></button>
-      <button data-page="gestoria" type="button"><svg class="pb-i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><span>Gestoría</span></button>
     </div>
   </nav>
   <div class="pb-side-foot">
@@ -1125,7 +1123,6 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
   <section class="pb-page" id="page-web" data-page="web"><div class="wb" id="pb-web"></div></section>
 <?php if ($esAdmin): ?>
 <?php endif; ?>
-  <section class="pb-page" id="page-gestoria" data-page="gestoria"><div class="gs" id="pb-gestoria"></div></section>
   <section class="pb-page" id="page-growth" data-page="growth"><div class="gp" id="pb-growth"></div></section>
 
   <section class="pb-page" id="page-caja" data-page="caja">
@@ -1175,7 +1172,6 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
 <script src="<?= BASE ?>assets/global.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/caja.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/web.js?v=<?= $v ?>" defer></script>
-<script src="<?= BASE ?>assets/gestoria.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/growth.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/buscar.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/movil.js?v=<?= $v ?>" defer></script>

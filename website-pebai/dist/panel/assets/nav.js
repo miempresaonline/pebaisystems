@@ -68,8 +68,8 @@ const SEC = [
   { id: 'contenido', n: 'Contenido', ic: 'mega', parts: [
     { id: 'web', n: 'Web', ic: 'globe', page: 'web', dato: () => 'PEBAI Systems y PEBAI Media' }] },
   { id: 'empresa', n: 'Empresa', ic: 'folder', parts: [
-    { id: 'caja', n: 'Caja', ic: 'euro', page: 'caja', dato: () => (SOCIO ? 'solo para ver' : 'lo que entra y sale') },
-    { id: 'gestoria', n: 'Gestoría', ic: 'doc', page: 'gestoria', dato: () => (SOCIO ? 'tu parte del reparto' : 'facturas e impuestos') }] },
+    // 21/12/2026: Gestoría fuera del panel (lo pidió Daniel; sus datos siguen en el servidor)
+    { id: 'caja', n: 'Caja', ic: 'euro', page: 'caja', dato: () => (SOCIO ? 'solo para ver' : 'lo que entra y sale') }] },
 ];
 const AVISO_AGENTES = 'Apagados por Daniel el 19/11';
 const sec = (id) => SEC.find((s) => s.id === id);
