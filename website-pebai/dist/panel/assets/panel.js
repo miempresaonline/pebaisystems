@@ -58,7 +58,7 @@ const readUrl = () => {
   if (u.get('id')) { ui.sel = Number(u.get('id')); ui.page = 'solicitudes'; }
   else if (u.get('m')) { ui.msel = Number(u.get('m')); ui.page = 'solicitudes'; }
   // 16/12/2026: las páginas quitadas (Captación, Agentes, Redes, Contenido diciembre, Pactos, Créditos, Gasto IA) abren el Resumen
-  else if (['resumen', 'solicitudes', 'citas', 'caja', 'growth', 'web'].includes(u.get('tab'))) ui.page = u.get('tab');
+  else if (['resumen', 'solicitudes', 'citas', 'caja', 'growth', 'web', 'accesos'].includes(u.get('tab'))) ui.page = u.get('tab');
   if (['systems', 'media'].includes(u.get('marca'))) ui.marca = u.get('marca');
   if (PERIODOS.includes(u.get('periodo'))) ui.periodo = u.get('periodo');
   ['estado', 'fuente', 'opcion', 'canal', 'q'].forEach((k) => { if (u.get(k)) ui[k] = u.get(k); });

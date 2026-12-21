@@ -66,7 +66,9 @@ const SEC = [
       dato: (n) => (n ? n1(n, 'nueva', 'nuevas') : 'al día'), origen: (n) => n1(n, 'partner nuevo por revisar', 'partners nuevos por revisar') },
     { id: 'estadisticas', n: 'Estadísticas', ic: 'chart', page: 'growth', sub: 'estadisticas', dato: () => 'cifras y origen' }] },
   { id: 'contenido', n: 'Contenido', ic: 'mega', parts: [
-    { id: 'web', n: 'Web', ic: 'globe', page: 'web', dato: () => 'PEBAI Systems y PEBAI Media' }] },
+    { id: 'web', n: 'Web', ic: 'globe', page: 'web', dato: () => 'PEBAI Systems y PEBAI Media' },
+    // 21/12/2026: los accesos a las redes (antes, ventana de Redes) como parte propia de Contenido
+    { id: 'accesos', n: 'Accesos', ic: 'share', page: 'accesos', dato: () => 'usuario y contraseña de cada red' }] },
   { id: 'empresa', n: 'Empresa', ic: 'folder', parts: [
     // 21/12/2026: Gestoría fuera del panel (lo pidió Daniel; sus datos siguen en el servidor)
     { id: 'caja', n: 'Caja', ic: 'euro', page: 'caja', dato: () => (SOCIO ? 'solo para ver' : 'lo que entra y sale') }] },

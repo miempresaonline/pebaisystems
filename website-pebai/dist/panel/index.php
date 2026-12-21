@@ -254,7 +254,7 @@ if ($auth && $_SERVER['REQUEST_METHOD'] === 'GET' && $_GET && !isset($_GET['sali
 if (isset($_GET['ping'])) {
     json_out(['ok' => $auth]);
 }
-if (!$auth && (isset($_GET['data']) || isset($_GET['caja']) || isset($_GET['oficina']) || isset($_GET['oficina_resumen']) || isset($_GET['oficina_explica']) || isset($_GET['oficina_parte']) || isset($_GET['qr']) || isset($_GET['mapa']) || isset($_GET['redes']) || isset($_GET['web']) || isset($_GET['gasto']) || isset($_GET['gestoria']) || isset($_GET['creditos']) || isset($_GET['growth']) || isset($_GET['plan']) || isset($_GET['demo_encargo']) || isset($_GET['buscar']) || isset($_GET['push_clave']) || isset($_GET['avisos_ultimos']) || ($accion !== '' && !in_array($accion, ['login', 'olvido', 'restablecer'], true)))) {
+if (!$auth && (isset($_GET['data']) || isset($_GET['caja']) || isset($_GET['oficina']) || isset($_GET['oficina_resumen']) || isset($_GET['oficina_explica']) || isset($_GET['oficina_parte']) || isset($_GET['qr']) || isset($_GET['mapa']) || isset($_GET['redes']) || isset($_GET['redes_accesos']) || isset($_GET['web']) || isset($_GET['gasto']) || isset($_GET['gestoria']) || isset($_GET['creditos']) || isset($_GET['growth']) || isset($_GET['plan']) || isset($_GET['demo_encargo']) || isset($_GET['buscar']) || isset($_GET['push_clave']) || isset($_GET['avisos_ultimos']) || ($accion !== '' && !in_array($accion, ['login', 'olvido', 'restablecer'], true)))) {
     json_out(['ok' => false, 'error' => 'Sesión caducada. Recarga la página.'], 401);
 }
 
@@ -874,7 +874,7 @@ if ($auth && isset($_GET['agentes'])) {
                              'abierta' => $vent['abierta'], 'proxima' => $vent['proxima'] ? date('Y-m-d H:i:s', $vent['proxima']) : '']]);
 }
 
-$v = '165';
+$v = '166';
 $next = ($_SERVER['QUERY_STRING'] ?? '') !== '' && !preg_match('/(^|&)(restablecer|olvido|clave_nueva|salir)=/', $_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
 // Quién está dentro (para el menú, los permisos de la interfaz y rellenar solo «quién lo enseña», el origen de los enlaces…)
 $yo = pebai_yo() ?? ['usuario' => '', 'nombre' => 'Equipo', 'rol' => 'admin'];
@@ -903,6 +903,7 @@ $esAdmin = $yo['rol'] === 'admin';
 <link rel="stylesheet" href="<?= BASE ?>assets/global.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/cajas.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/web.css?v=<?= $v ?>">
+<link rel="stylesheet" href="<?= BASE ?>assets/accesos.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/growth.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/buscar.css?v=<?= $v ?>">
 <link rel="stylesheet" href="<?= BASE ?>assets/movil.css?v=<?= $v ?>">
@@ -1003,6 +1004,7 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
     </div>
     <div class="grp"><small>Contenido</small>
       <button data-page="web" type="button"><svg class="pb-i" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v9M12 12H5v4.5M12 12h7v4.5"/></svg><span>Web</span></button>
+      <button data-page="accesos" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Accesos</span></button>
     </div>
     <div class="grp"><small>Empresa</small>
       <button data-page="caja" type="button"><svg class="pb-i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h.01"/><path d="M2 10h20"/><path d="M6 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg><span>Caja</span></button>
@@ -1121,6 +1123,7 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
 
 
   <section class="pb-page" id="page-web" data-page="web"><div class="wb" id="pb-web"></div></section>
+  <section class="pb-page" id="page-accesos" data-page="accesos"><div id="pb-accesos"></div></section>
 <?php if ($esAdmin): ?>
 <?php endif; ?>
   <section class="pb-page" id="page-growth" data-page="growth"><div class="gp" id="pb-growth"></div></section>
@@ -1172,6 +1175,7 @@ window.pbCaduca = (function () { var enCurso = null; return function () {
 <script src="<?= BASE ?>assets/global.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/caja.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/web.js?v=<?= $v ?>" defer></script>
+<script src="<?= BASE ?>assets/accesos.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/growth.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/buscar.js?v=<?= $v ?>" defer></script>
 <script src="<?= BASE ?>assets/movil.js?v=<?= $v ?>" defer></script>
