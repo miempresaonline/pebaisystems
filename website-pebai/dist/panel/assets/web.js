@@ -36,7 +36,7 @@ const RAMAS = [
 ];
 // PEBAI Media: el recorrido de compra, en orden. Una página nueva cae en «Otras páginas».
 const MEDIA_FLUJO = ['/', '/precios.html', '/alta.html', '/bienvenida.html'];
-const MEDIA_PASOS = ['Portada', 'Precios', 'Tu plaza', 'Plaza reservada'];
+const MEDIA_PASOS = ['Portada', 'Precios', 'Tu plaza', 'Bienvenida'];
 const MARCAS = {
   systems: { n: 'PEBAI Systems', dom: 'pebaisystems.es', que: 'Sistemas con IA a medida', c: '#6A5CFF' },
   media: { n: 'PEBAI Media', dom: 'media.pebaisystems.es', que: 'Packs de contenido para redes', c: '#B7FF3C' },

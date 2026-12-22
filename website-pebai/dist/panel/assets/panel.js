@@ -429,15 +429,15 @@ const filaSol = (l, motivo) => {
    solicitudes de PEBAI Systems, cada uno con su etiqueta: Systems en violeta y Media en lima. Arriba, el filtro Todas · Systems · Media.
    Los pedidos solo se leen: su estado lo cambia el pago. */
 const tagMarca = (k) => `<i class="so-tag ${k}">${k === 'media' ? 'Media' : 'Systems'}</i>`;
-const MED_EST = { reservado: ['Plaza reservada', '#B7FF3C'], pago_pendiente: ['Pago pendiente', '#FFB547'], pagado: ['Pagado', '#25D366'], cancelado: ['Cancelado', '#3A404D'] };
-const MED_PASOS = [['reservado', 'Plaza reservada', 'pin'], ['pago_pendiente', 'Pago pendiente', 'euro'], ['pagado', 'Pagados', 'check']];
+const MED_EST = { reservado: ['Sin pagar', '#FFB547'], pago_pendiente: ['Cobro fallido', '#FF5C5C'], pagado: ['Pagado', '#25D366'], cancelado: ['Cancelado', '#3A404D'] };
+const MED_PASOS = [['reservado', 'Sin pagar', 'pin'], ['pago_pendiente', 'Cobro fallido', 'euro'], ['pagado', 'Pagados', 'check']];
 const MED_REDES = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', linkedin: 'LinkedIn', youtube: 'YouTube' };
 const capital = (k) => (k ? k[0].toUpperCase() + k.slice(1) : '');
 const packNombre = (k) => ((S.mediaInfo || {}).packs || {})[k] || capital(k) || '—';
 const extraNombre = (k) => ((S.mediaInfo || {}).extras || {})[k] || capital(k);
 const redNombre = (k) => ((S.mediaInfo || {}).redes || MED_REDES)[k] || capital(k);
 const nombreMed = (m) => m.empresa || m.nombre || 'Sin nombre';
-const motivoMed = (m) => (m.estado === 'reservado' ? 'plaza reservada' : m.estado === 'pago_pendiente' ? 'pago pendiente' : '');
+const motivoMed = (m) => (m.estado === 'reservado' ? 'no ha pagado' : m.estado === 'pago_pendiente' ? 'no se le ha podido cobrar' : '');
 const euroMes = (n) => N(n) + ' €/mes';
 const filtroSys = () => !!(ui.estado || ui.fuente != null || ui.opcion || ui.canal);
 const verSys = () => ui.marca !== 'media' && !ui.mestado;
@@ -503,7 +503,7 @@ function drawFichaMedia(box) {
         <button class="pbx-btn ghost ico sm so-cerrar" type="button" data-cerrar title="Cerrar ficha (Esc)" aria-label="Cerrar ficha">${PBX.ico('x')}</button></div>
       <div class="so-acc">${tel ? `<a class="pbx-btn wa sm" href="https://wa.me/${E(tel)}" target="_blank" rel="noopener">${PBX.logo('wa', 'so-wa-ico')}WhatsApp</a><a class="pbx-btn sm" href="tel:+${E(tel)}">${PBX.ico('phone')}Llamar</a>` : ''}
         ${m.email ? `<a class="pbx-btn sm" href="mailto:${E(m.email)}">${PBX.ico('mail')}Email</a>` : ''}</div>
-      <div class="so-med-est"><span class="pbx-pill" style="--c:${col}">${E(lbl)}</span><small>${E(m.estado === 'pagado' ? 'Ya es cliente de PEBAI Media' : m.estado === 'cancelado' ? 'Pedido cancelado' : 'El estado cambia solo al pagar')}</small></div>
+      <div class="so-med-est"><span class="pbx-pill" style="--c:${col}">${E(lbl)}</span><small>${E(m.estado === 'pagado' ? 'Ya es cliente de PEBAI Media' : m.estado === 'cancelado' ? 'Pedido cancelado' : m.estado === 'pago_pendiente' ? 'Stripe no ha podido cobrarle' : 'Rellenó el alta pero no ha pagado. Cambia solo cuando pague')}</small></div>
     </div>
     <div class="so-fb"><div class="so-bals">${bal.join('')}</div>
       ${marca.length ? `<p class="so-t">Su marca</p><div class="so-bals">${marca.join('')}</div>` : ''}

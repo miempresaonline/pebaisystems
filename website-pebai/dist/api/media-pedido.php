@@ -198,13 +198,13 @@ $packNom = MEDIA_PACKS[$pack][0];
 $extrasNom = array_map(fn($e) => MEDIA_EXTRAS[$e][0], $extras);
 try {
     require_once __DIR__ . '/_avisos_lib.php';
-    pebai_aviso('solicitud', 'Media: ' . $empresa . ' quiere ' . $packNom, $nombre . ' · ' . $mes . ' €/mes', 'media:' . $id, 'media:' . $id);
+    pebai_aviso('solicitud', 'Media: ' . $empresa . ' quiere ' . $packNom, 'Aún sin pagar · ' . $nombre . ' · ' . $mes . ' €/mes', 'media:' . $id, 'media:' . $id);
 } catch (Throwable $e) {
     pebai_log('MEDIA aviso: ' . $e->getMessage());
 }
 try {
     $wa = 'https://wa.me/' . pebai_phone_digits($whatsapp);
-    $cuerpo = pebai_email_title('PEBAI Media · plaza reservada', $empresa . ' quiere ' . $packNom,
+    $cuerpo = pebai_email_title('PEBAI Media · aún sin pagar', $empresa . ' quiere ' . $packNom,
             h($nombre) . ' · ' . h($whatsapp) . ' · ' . h($email))
         . '<tr><td style="padding:18px 30px 6px;font-size:15px;line-height:1.7;color:#0B0F14">'
         . '<b>' . $mes . ' €/mes</b> + IVA' . ($fundador ? ' los 3 primeros meses, luego ' . $luego . ' €/mes' : '') . '.<br>'
@@ -220,7 +220,7 @@ try {
         : 'Aún no ha pagado. Se le pide que confirme por WhatsApp: cuando escriba, mándale el enlace de pago. Si en 48 h no confirma ni paga, la plaza queda libre.');
     $texto = "PEBAI Media · $empresa quiere $packNom\n$nombre · $whatsapp · $email\n$mes €/mes los 3 primeros meses, luego $luego €/mes (+ IVA)\n"
         . ($extrasNom ? 'Extras: ' . implode(', ', $extrasNom) . "\n" : '');
-    pebai_smtp_send(pebai_config()['notify_to'], 'PEBAI Media · ' . $empresa . ' · ' . $packNom, $html, $texto);
+    pebai_smtp_send(pebai_config()['notify_to'], 'PEBAI Media · sin pagar · ' . $empresa . ' · ' . $packNom, $html, $texto);
 } catch (Throwable $e) {
     pebai_log('MEDIA email (' . $id . '): ' . $e->getMessage());
 }

@@ -657,7 +657,7 @@ function pebai_smtp_send(string $to, string $subject, string $html, string $text
         }
         $resp = $read();
         if (!in_array((int)substr($resp, 0, 3), $okCodes, true)) {
-            throw new RuntimeException('SMTP ' . ($line === null ? 'greeting' : strtok($line, ' ')) . ': ' . trim($resp));
+            throw new RuntimeException('SMTP ' . ($line === null ? 'greeting' : (preg_match('/^(EHLO|AUTH|MAIL|RCPT|DATA|QUIT)\b/', $line, $v) ? $v[1] : 'datos'))   /* nunca la línea: puede llevar la contraseña */ . ': ' . trim($resp));
         }
     };
 
