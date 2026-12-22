@@ -22,6 +22,7 @@ const MEDIA_EXTRAS = [
     'persona'    => ['Otra persona con clon', 50, ['presencia', 'crecimiento', 'lider']],
 ];
 const MEDIA_REDES = ['instagram' => 'Instagram', 'facebook' => 'Facebook', 'tiktok' => 'TikTok', 'linkedin' => 'LinkedIn', 'youtube' => 'YouTube'];
+const MEDIA_PLAZAS = 5;   // plazas de fundador (precio de lanzamiento los 3 primeros meses)
 const MEDIA_ESTADOS = ['reservado', 'pago_pendiente', 'pagado', 'cancelado'];
 
 function media_db_init(): PDO
@@ -51,20 +52,54 @@ function media_db_init(): PDO
         pebai_columna($db, 'media_pedidos', 'clave');
         pebai_columna($db, 'media_pedidos', 'marca', "TEXT NOT NULL DEFAULT '{}'");
         pebai_columna($db, 'media_pedidos', 'ip_hash');
+        // Pago con Stripe (22/12/2026): modo '' (sin pago) | test | live; stripe_ref es la suscripción
+        foreach (['modo', 'stripe_sesion', 'stripe_cliente', 'pagado_en', 'cubierto_hasta', 'baja_el'] as $c) {
+            pebai_columna($db, 'media_pedidos', $c);
+        }
+        pebai_columna($db, 'media_pedidos', 'fundador', 'INTEGER NOT NULL DEFAULT 0');
         $hecho = true;
     }
     return $db;
 }
 
-/** Precio del pedido calculado en el servidor (nunca se fía del navegador). */
-function media_precio(string $pack, array $extras): array
+/** Contesta ya y cierra la conexión; lo que venga después (emails, avisos) no hace esperar a nadie. */
+function media_responder_ya(array $payload): void
+{
+    ignore_user_abort(true);
+    $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    http_response_code(200);
+    header('Content-Length: ' . strlen($body));
+    header('Connection: close');
+    echo $body;
+    if (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
+    } elseif (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    } else {
+        while (ob_get_level() > 0) {
+            ob_end_flush();
+        }
+        flush();
+    }
+}
+
+/** Plazas de fundador libres. Una plaza se gasta al pagar por primera vez y no vuelve, aunque luego se dé de baja. */
+function media_plazas_libres(string $modo = 'live'): int
+{
+    $q = media_db_init()->prepare("SELECT COUNT(*) FROM media_pedidos WHERE fundador = 1 AND pagado_en <> '' AND modo = ?");
+    $q->execute([$modo]);
+    return max(0, MEDIA_PLAZAS - (int)pebai_uno($q));
+}
+
+/** Precio del pedido calculado en el servidor (nunca se fía del navegador): [los 3 primeros meses, después]. */
+function media_precio(string $pack, array $extras, bool $fundador = true): array
 {
     $p = MEDIA_PACKS[$pack];
     $x = 0;
     foreach ($extras as $e) {
         $x += MEDIA_EXTRAS[$e][1];
     }
-    return [$p[2] + $x, $p[1] + $x];
+    return [($fundador ? $p[2] : $p[1]) + $x, $p[1] + $x];
 }
 
 /* ------------------------------------------------------------------------------------------

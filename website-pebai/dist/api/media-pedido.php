@@ -1,12 +1,12 @@
 <?php
 /*
  * PEBAI Media · alta de un pack desde media.pebaisystems.es/alta.html (16/12/2026).
- *   accion=pedido → guarda el pedido (estado «reservado» hasta que haya Stripe), avisa al equipo
- *                    y devuelve id + clave para la página de bienvenida.
+ *   accion=pedido → guarda el pedido como «reservado», avisa al equipo y devuelve id + clave para la bienvenida.
+ *                    Con Stripe encendido devuelve además «pago», la página de pago (quien lo marca pagado es stripe-webhook.php).
  *   accion=marca  → la página de bienvenida guarda los datos de marca (id + clave).
  * El precio se calcula aquí con MEDIA_PACKS / MEDIA_EXTRAS, nunca con lo que mande el navegador.
  */
-require __DIR__ . '/_media_lib.php';
+require __DIR__ . '/_stripe_lib.php';
 
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';
 if (in_array($origen, ['https://media.pebaisystems.es', 'https://pebaisystems.es'], true)) {
@@ -131,44 +131,67 @@ if ((int)$q->fetchColumn() >= 5) {
     media_responder(429, ['ok' => false, 'error' => 'Ya hemos recibido tu pedido. Te escribimos por WhatsApp.']);
 }
 
-// El mismo WhatsApp ya reservó en las últimas 2 semanas: no se duplica la plaza
+// Con Stripe encendido se paga ahora; si no, solo se reserva
+$prueba = $str($d['prueba'] ?? '', 40);
+$modo = stripe_modo($prueba);
+$fundador = media_plazas_libres($modo ?: 'live') > 0;
+
+// El mismo WhatsApp en las últimas 2 semanas: no se duplica. Si dejó el pago a medias, sigue con el mismo pedido.
 $movil = media_movil($whatsapp);
-$q = $db->prepare("SELECT COUNT(*) FROM media_pedidos WHERE estado IN ('reservado','pago_pendiente','pagado')
-    AND creado > datetime('now','localtime','-14 days') AND replace(replace(replace(whatsapp,' ',''),'+',''),'-','') IN (?, ?)");
-$q->execute([$movil, '34' . $movil]);
-if ((int)$q->fetchColumn() > 0) {
+$q = $db->prepare("SELECT id, estado, modo, stripe_ref, stripe_sesion FROM media_pedidos WHERE estado IN ('reservado','pago_pendiente','pagado') AND modo IN (?, ?)
+    AND creado > datetime('now','localtime','-14 days') AND replace(replace(replace(whatsapp,' ',''),'+',''),'-','') IN (?, ?) ORDER BY id DESC LIMIT 1");
+$q->execute([$modo, $modo === 'test' ? 'test' : '', $movil, '34' . $movil]);
+$previo = pebai_fila($q) ?: null;
+if ($previo && ($modo === '' || $previo['estado'] !== 'reservado' || $previo['stripe_ref'] !== '')) {
     media_responder(200, ['ok' => true, 'id' => 0, 'k' => '', 'repetido' => true]);
 }
 
-[$mes, $luego] = media_precio($pack, $extras);
+[$mes, $luego] = media_precio($pack, $extras, $fundador);
 $t = is_array($d['toque'] ?? null) ? $d['toque'] : [];
 $origenTxt = implode(' · ', array_filter([$str($t['utm_source'] ?? '', 60), $str($t['utm_medium'] ?? '', 60), $str($t['utm_campaign'] ?? '', 80)]));
 $clave = bin2hex(random_bytes(16));
 
-$ins = $db->prepare('INSERT INTO media_pedidos (creado, nombre, empresa, whatsapp, email, redes, cuenta, pack, extras, total_mes, total_luego, estado, origen, clave, ip_hash)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-$ins->execute([
-    date('Y-m-d H:i:s'), $nombre, $empresa, $whatsapp, $email, implode(',', $redes), $str($d['cuenta'] ?? '', 120),
-    $pack, json_encode($extras), $mes, $luego, 'reservado', $origenTxt ?: 'directo', $clave, $ip,
-]);
-$id = (int)$db->lastInsertId();
+$campos = [
+    'nombre' => $nombre, 'empresa' => $empresa, 'whatsapp' => $whatsapp, 'email' => $email, 'redes' => implode(',', $redes), 'cuenta' => $str($d['cuenta'] ?? '', 120),
+    'pack' => $pack, 'extras' => json_encode($extras), 'total_mes' => $mes, 'total_luego' => $luego, 'clave' => $clave, 'modo' => $modo, 'fundador' => (int)$fundador,
+];
+if ($previo) {
+    $id = (int)$previo['id'];
+    $db->prepare('UPDATE media_pedidos SET ' . implode(' = ?, ', array_keys($campos)) . ' = ? WHERE id = ?')->execute([...array_values($campos), $id]);
+} else {
+    $campos += ['creado' => date('Y-m-d H:i:s'), 'estado' => 'reservado', 'origen' => $origenTxt ?: 'directo', 'ip_hash' => $ip];
+    $db->prepare('INSERT INTO media_pedidos (' . implode(', ', array_keys($campos)) . ') VALUES (' . implode(',', array_fill(0, count($campos), '?')) . ')')
+        ->execute(array_values($campos));
+    $id = (int)$db->lastInsertId();
+}
+
+// Si Stripe falla no se pierde el cliente: queda reservado y se le manda el enlace por WhatsApp, como sin Stripe
+$pago = '';
+if ($modo !== '') {
+    try {
+        // Si había otra página de pago abierta de este pedido, se cierra: que no pague el pack de antes
+        if ($previo && $previo['stripe_sesion'] !== '' && $previo['modo'] === $modo) {
+            try {
+                stripe_api($modo, 'POST', 'checkout/sessions/' . $previo['stripe_sesion'] . '/expire');
+            } catch (Throwable $e) {
+                // ya estaba caducada
+            }
+        }
+        $sesion = stripe_pago_pedido(['id' => $id] + $campos, $modo, $prueba);
+        $db->prepare('UPDATE media_pedidos SET stripe_sesion = ? WHERE id = ?')->execute([$sesion['id'], $id]);
+        $pago = $sesion['url'];
+    } catch (Throwable $e) {
+        pebai_log('MEDIA pago (' . $id . '): ' . $e->getMessage());
+    }
+}
 
 // Respondemos ya; los avisos van después para que el cliente no espere
-ignore_user_abort(true);
-$body = json_encode(['ok' => true, 'id' => $id, 'k' => $clave], JSON_UNESCAPED_UNICODE);
-http_response_code(200);
-header('Content-Length: ' . strlen($body));
-header('Connection: close');
-echo $body;
-if (function_exists('litespeed_finish_request')) {
-    litespeed_finish_request();
-} elseif (function_exists('fastcgi_finish_request')) {
-    fastcgi_finish_request();
-} else {
-    while (ob_get_level() > 0) {
-        ob_end_flush();
-    }
-    flush();
+media_responder_ya(['ok' => true, 'id' => $id, 'k' => $clave] + ($pago !== '' ? ['pago' => $pago] : []));
+if ($previo) {
+    exit;   // el equipo ya sabe de este pedido
+}
+if ($modo === 'test') {
+    $empresa = '[PRUEBA] ' . $empresa;
 }
 
 $packNom = MEDIA_PACKS[$pack][0];
@@ -184,7 +207,7 @@ try {
     $cuerpo = pebai_email_title('PEBAI Media · plaza reservada', $empresa . ' quiere ' . $packNom,
             h($nombre) . ' · ' . h($whatsapp) . ' · ' . h($email))
         . '<tr><td style="padding:18px 30px 6px;font-size:15px;line-height:1.7;color:#0B0F14">'
-        . '<b>' . $mes . ' €/mes</b> + IVA los 3 primeros meses, luego ' . $luego . ' €/mes.<br>'
+        . '<b>' . $mes . ' €/mes</b> + IVA' . ($fundador ? ' los 3 primeros meses, luego ' . $luego . ' €/mes' : '') . '.<br>'
         . ($extrasNom ? 'Extras: ' . h(implode(', ', $extrasNom)) . '<br>' : '')
         . ($redes ? 'Redes: ' . h(implode(', ', array_map(fn($r) => MEDIA_REDES[$r], $redes))) . '<br>' : '')
         . 'Origen: ' . h($origenTxt ?: 'directo')
@@ -193,7 +216,8 @@ try {
         . pebai_email_button('https://panel.pebaisystems.es/', 'Abrir el panel', '#594AF7')
         . '</td></tr>';
     $html = pebai_email_shell('Pedido de PEBAI Media', $empresa . ' quiere ' . $packNom, $cuerpo,
-        'Aún no ha pagado. Se le pide que confirme por WhatsApp: cuando escriba, mándale el enlace de pago. Si en 48 h no confirma ni paga, la plaza queda libre.');
+        $pago !== '' ? 'Está en la página de pago. Si no llega otro email diciendo que ha pagado, escríbele: se ha quedado a medias.'
+        : 'Aún no ha pagado. Se le pide que confirme por WhatsApp: cuando escriba, mándale el enlace de pago. Si en 48 h no confirma ni paga, la plaza queda libre.');
     $texto = "PEBAI Media · $empresa quiere $packNom\n$nombre · $whatsapp · $email\n$mes €/mes los 3 primeros meses, luego $luego €/mes (+ IVA)\n"
         . ($extrasNom ? 'Extras: ' . implode(', ', $extrasNom) . "\n" : '');
     pebai_smtp_send(pebai_config()['notify_to'], 'PEBAI Media · ' . $empresa . ' · ' . $packNom, $html, $texto);

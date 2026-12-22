@@ -35,6 +35,9 @@ PREFIX = 'website-pebai/dist/'
 REMOTE_DIR = 'domains/pebaisystems.es/public_html'
 PRIVATE_LOCAL = 'website-pebai/private/config.php'
 PRIVATE_REMOTE = 'domains/pebaisystems.es/private/config.php'
+# --stripe: claves e identificadores de los pagos de PEBAI Media (los genera stripe_media_catalogo.py)
+STRIPE_LOCAL = 'website-pebai/private/stripe.json'
+STRIPE_REMOTE = 'domains/pebaisystems.es/private/stripe.json'
 SITE = 'https://pebaisystems.es'
 INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow'
 
@@ -119,6 +122,7 @@ def notify_indexnow(files):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     with_private = '--private' in sys.argv
+    with_stripe = '--stripe' in sys.argv
     with_indexnow = '--no-indexnow' not in sys.argv
     extra = [f.strip().lstrip('/') for a in sys.argv if a.startswith('--files=')
              for f in a.split('=', 1)[1].split(',') if f.strip() and '..' not in f]
@@ -132,7 +136,7 @@ def main():
     if missing:
         sys.exit('No existen en local: ' + ', '.join(missing))
     files.sort(key=lambda f: (f.endswith('.html'), f))
-    if not files and not with_private and not to_remove:
+    if not files and not with_private and not with_stripe and not to_remove:
         print(f'No hay archivos de {PREFIX} en {commit}.')
         return
     print(f'{len(files)} archivos a subir desde {commit}. Conectando...')
@@ -144,6 +148,10 @@ def main():
             ensure_remote_dir(sftp, posixpath.dirname(PRIVATE_REMOTE))
             sftp.put(os.path.join(REPO, PRIVATE_LOCAL), PRIVATE_REMOTE)
             print(f'[privado] {PRIVATE_REMOTE}')
+        if with_stripe:
+            sftp.put(os.path.join(REPO, STRIPE_LOCAL), STRIPE_REMOTE)
+            sftp.chmod(STRIPE_REMOTE, 0o600)
+            print(f'[privado] {STRIPE_REMOTE}')
         for i, f in enumerate(files, 1):
             remote = posixpath.join(REMOTE_DIR, f[len(PREFIX):])
             ensure_remote_dir(sftp, posixpath.dirname(remote))
