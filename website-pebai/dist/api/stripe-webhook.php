@@ -179,6 +179,18 @@ foreach ($despues as $d) {
     }
     if ($que === 'fallo') {
         pebai_aviso('solicitud', $pre . 'Media: cobro fallido de ' . $p['empresa'], 'Stripe lo reintenta solo. Si no entra, escríbele', 'media:' . $p['id'], 'stripe:' . $ev['id']);
+        if ($p['pagado_en'] !== '') {                            // ya era cliente: que pueda cambiar la tarjeta él mismo
+            $cuenta = 'https://pebaisystems.es/api/media-cuenta.php?id=' . $p['id'] . '&k=' . $p['clave'];
+            $asunto = 'No hemos podido cobrar tu cuota de PEBAI Media';
+            try {
+                pebai_smtp_send($p['email'], $asunto, pebai_email_shell($asunto, 'Cambia la tarjeta en un minuto',
+                    pebai_email_title('PEBAI Media', 'No hemos podido cobrar tu cuota', 'Suele ser una tarjeta caducada o sin saldo. Lo volveremos a intentar en unos días.')
+                    . '<tr><td style="padding:20px 30px 26px">' . pebai_email_button($cuenta, 'Cambiar la tarjeta', '#594AF7') . '</td></tr>',
+                    '¿Dudas? Responde a este email o escríbenos por WhatsApp al 624 84 27 99.'), "No hemos podido cobrar tu cuota. Cambia la tarjeta aquí: $cuenta", 'PEBAI Media');
+            } catch (Throwable $e) {
+                pebai_log('STRIPE email fallo (' . $p['id'] . '): ' . $e->getMessage());
+            }
+        }
         continue;
     }
     // Alta pagada
