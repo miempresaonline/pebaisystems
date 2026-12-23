@@ -125,3 +125,11 @@ body[data-page=growth] .pb-only-embudo{display:none}
   .gp-tabla>div{font-size:12px}
   .gp-serie{gap:2px;height:120px}
 }
+
+/* Media Partner (23/12/2026) */
+.mp-neg{display:flex;flex-wrap:wrap;gap:6px}
+.mp-neg span{padding:5px 10px;border-radius:9px;background:var(--panel-2);border:1px solid var(--line-2);font-size:12.5px;font-weight:700;color:var(--fg)}
+.mp-neg .pri{border-color:var(--lime);color:var(--fg-strong)}
+.mp-dat{margin:0;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.mp-enl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mp-enl small{color:var(--muted);font-size:12px;margin-right:2px}

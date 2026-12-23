@@ -61,8 +61,11 @@ const SEC = [
       dato: (n) => (n ? n1(n, 'sin revisar', 'sin revisar') : 'todo revisado'), origen: (n) => n1(n, 'solicitud sin revisar', 'solicitudes sin revisar') },
     { id: 'citas', n: 'Citas', ic: 'cal', page: 'citas', cnt: 'pb-citas-n', pend: true,
       dato: (n) => (n ? n1(n, 'próxima', 'próximas') : 'sin citas'), origen: (n) => n1(n, 'cita próxima', 'citas próximas') }] },
-  { id: 'growth', n: 'Growth Partner', corto: 'Growth', ic: 'hand', parts: [
-    { id: 'solicitudes', n: 'Solicitudes', ic: 'doc', page: 'growth', sub: 'solicitudes', cnt: 'pb-gp-n', pend: true,
+  // 23/12/2026: Media Partner (media.pebaisystems.es/partner/) y el Growth Partner de Systems, juntos. El primero, solo para el admin.
+  { id: 'growth', n: 'Partners', corto: 'Partners', ic: 'hand', parts: [
+    { id: 'media', n: 'Media Partner', ic: 'mega', page: 'growth', sub: 'media', cnt: 'pb-mp-n', pend: true, soloAdmin: true,
+      dato: (n) => (n ? n1(n, 'nueva', 'nuevas') : 'al día'), origen: (n) => n1(n, 'Media Partner por revisar', 'Media Partners por revisar') },
+    { id: 'solicitudes', n: 'Systems', ic: 'doc', page: 'growth', sub: 'solicitudes', cnt: 'pb-gp-n', pend: true,
       dato: (n) => (n ? n1(n, 'nueva', 'nuevas') : 'al día'), origen: (n) => n1(n, 'partner nuevo por revisar', 'partners nuevos por revisar') },
     { id: 'estadisticas', n: 'Estadísticas', ic: 'chart', page: 'growth', sub: 'estadisticas', dato: () => 'cifras y origen' }] },
   { id: 'contenido', n: 'Contenido', ic: 'mega', parts: [

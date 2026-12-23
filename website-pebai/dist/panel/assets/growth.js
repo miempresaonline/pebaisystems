@@ -24,8 +24,11 @@ const CORTO = { uno: 'Uno', varios: 'Varios', todavia: 'Todavía no', pocos: 'Po
 const PUNTOS_DEF = { negocio: { uno: 3, varios: 3, todavia: 1 }, red: { pocos: 0, algunos: 2, muchos: 3 }, experiencia: { tiene: 3, intento: 2, quiere: 1, no: 0 }, mentalidad: { pregunta: 3, siguiente: 2, desanima: 0 }, motivo: { extra: 2, aprender: 2, ayudar: 3, curiosidad: 0 } };
 
 let D = null, firma = '', pintadoCon = null;
-const ui = { tab: 'solicitudes', estado: '' };
+const ADMIN = !window.PB_YO || window.PB_YO.rol === 'admin';
+const TABS = ADMIN ? ['media', 'solicitudes', 'estadisticas'] : ['solicitudes', 'estadisticas'];
+const ui = { tab: TABS[0], estado: '' };
 try { Object.assign(ui, JSON.parse(sessionStorage.getItem('pb-gp-ui') || '{}')); } catch (e) { /* nada */ }
+if (!TABS.includes(ui.tab)) ui.tab = TABS[0];
 const guarda = () => { try { sessionStorage.setItem('pb-gp-ui', JSON.stringify({ tab: ui.tab, estado: ui.estado })); } catch (e) { /* nada */ } };
 
 async function cargar() {
@@ -35,6 +38,7 @@ async function cargar() {
   const { csrf, ...sinCsrf } = j;
   const f = JSON.stringify(sinCsrf); const cambio = f !== firma; firma = f; D = j;
   const n = document.getElementById('pb-gp-n'); if (n) { n.textContent = D.cifras.nuevos ? N(D.cifras.nuevos) : ''; n.style.display = D.cifras.nuevos ? '' : 'none'; }
+  const m = document.getElementById('pb-mp-n'), mn = D.media ? D.media.estados.nuevo : 0; if (m) { m.textContent = mn ? N(mn) : ''; m.style.display = mn ? '' : 'none'; }
   return cambio;
 }
 
@@ -169,10 +173,48 @@ function serie() {
   return `<details class="pbx-pleg gp-pleg"><summary>Visitas y solicitudes, día a día</summary><div class="pbx-pleg-in"><div class="pbx-ley gp-ley"><span><i class="pbx-dot" style="--c:color-mix(in srgb,var(--violet-2) 45%,transparent)"></i>Visitas</span><span><i class="pbx-dot" style="--c:var(--lime)"></i>Solicitudes</span></div><div class="gp-serie">${barras}</div></div></details>`;
 }
 
+/* ============ Media Partner (23/12/2026): solicitudes de media.pebaisystems.es/partner/ ============ */
+const MP_URL = 'https://media.pebaisystems.es/partner/';
+const MP_PASOS = ['Portada', 'Negocios', 'De qué los conoce', 'Cada cuánto habla', 'Qué les diría', 'Sus datos'];
+const mpNivel = (e) => (e >= 7 ? 'Alto' : e >= 4 ? 'Medio' : 'Bajo');
+function mpTarjeta(f, i) {
+  const [et, col] = EST[f.estado] || [f.estado, 'var(--muted)'];
+  const org = f.origen ? ({ tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp' })[f.origen] || f.origen.charAt(0).toUpperCase() + f.origen.slice(1) : 'Enlace directo', red = PBX.red(org);
+  const d = String(f.telefono).replace(/\D/g, ''), wa = String(f.telefono).startsWith('+') ? d : '34' + d;
+  const menu = Object.entries(EST).map(([k, [t, c]]) => `<button type="button" data-id="${f.id}" data-marca="media" data-estado="${k}" class="${f.estado === k ? 'on' : ''}" style="--c:${c}"><i class="pbx-dot r" style="--c:${c}"></i>${esc(t)}</button>`).join('');
+  return `<article class="pbx-c gpc ${esc(f.estado)} pbg-n" style="--n:${Math.min(i + 1, 12)}">
+    <header>${PBX.cara(f.nombre, red)}
+      <div class="gpc-q-n"><b>${esc(f.nombre)}</b><small class="gpc-org">${PBX.logo(red)}<em>${esc(org)}</em> · ${esc(hace(f.created_at))}</small></div>
+      <div class="gpc-med" title="Encaje ${f.encaje} de 9">${PBX.medidor(f.encaje, 9, mpNivel(f.encaje), [7 / 9, 4 / 9])}</div></header>
+    ${f.mensaje ? `<button type="button" class="gpc-porque" data-porque title="Ver entero">«${esc(f.mensaje)}»</button>` : `<p class="gpc-porque vacio">${f.negocios.length ? 'No escribió qué les diría.' : 'Todavía no tiene un negocio en mente.'}</p>`}
+    ${f.negocios.length ? `<div class="mp-neg">${f.negocios.map((n) => `<span class="${n === f.primero ? 'pri' : ''}"${n === f.primero ? ' title="Empezaría por este"' : ''}>${esc(n)}</span>`).join('')}</div><p class="mp-dat">${esc([f.relacion, f.trato && 'habla con negocios ' + f.trato.toLowerCase()].filter(Boolean).join(' · '))}</p>` : ''}
+    <footer><details class="gpc-est"><summary class="pbx-pill" style="--c:${col}" title="Cambiar el estado">${esc(et)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="gpc-menu" role="menu">${menu}</div></details>
+      <a class="pbx-btn wa sm" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener" title="${esc(f.telefono)}">${marca('whatsapp')}WhatsApp</a></footer>
+  </article>`;
+}
+function mpVista() {
+  const M = D.media; if (!M) return '<p class="pbx-vacio">No se han podido cargar las solicitudes de Media Partner.</p>';
+  const e = M.estados, total = M.filas.length, vis = M.embudo[0], top = Math.max(1, ...M.embudo, M.envios30);
+  const filas = M.filas.filter((f) => !ui.estado || f.estado === ui.estado).sort((a, b) => ((a.estado === 'descartado') - (b.estado === 'descartado')) || (b.encaje - a.encaje) || (b.id - a.id));
+  const pasos = MP_PASOS.map((t, i) => [t, M.embudo[i]]).concat([['Enviada', M.envios30]]);
+  const chip = [['', 'Todas', total, 'var(--fg-strong)'], ...Object.entries(EST).map(([k, [t, c]]) => [k, t, e[k] || 0, c])].map(([k, t, n, c]) => `<button type="button" class="pbx-chip${ui.estado === k ? ' on' : ''}" data-filtro="${k}" style="--c:${c}">${esc(t)} <em>${N(n)}</em></button>`).join('');
+  return `<section class="pbx-c pbx-heroe gp-heroe pbg-n" style="--n:0"><div class="gp-izq"><span class="pbx-tag">Quieren ser Media Partner</span><div class="pbx-big">${N(total)}</div>
+      <p class="gp-frase"><b>${N(e.nuevo)}</b> sin contactar · <b>${N(e.activo)}</b> activo${e.activo === 1 ? '' : 's'} · cobran <b>la mitad de los dos primeros meses</b></p>
+      ${total ? PBX.split(Object.entries(EST).map(([k, [t, c]]) => [e[k] || 0, c, t])) : ''}</div>
+    <div class="gp-embudo">${pasos.map(([t, n], i) => `<div class="gp-emb${i === pasos.length - 1 ? ' fin' : ''}"><span>${t}</span><u><i style="width:${Math.max(n ? 4 : 1, n / top * 100).toFixed(1)}%"></i></u><em><b>${N(n)}</b><small>${i && vis ? Math.round(n / vis * 100) + ' %' : ''}</small></em></div>`).join('')}<small class="mp-dat">Visitas a cada paso en 30 días y qué parte de la portada llega</small></div></section>
+    <div class="pbx-chips una gp-chips">${chip}</div>
+    ${filas.length ? `<div class="gp-cards">${filas.map(mpTarjeta).join('')}</div>` : `<div class="pbx-c pbx-vacio">${total ? 'Nada con este filtro.' : 'Todavía no se ha apuntado nadie.'}</div>`}`;
+}
+
 /* ============ pintar ============ */
 function pintar() {
   if (!D || document.body.dataset.page !== 'growth') return;
   pintadoCon = firma;
+  if (ui.tab === 'media') {
+    raiz.innerHTML = `<header class="pbx-cab"><div><h2 class="pbx-h1">Media <i>Partner</i></h2></div><span class="mp-enl"><small>Copiar enlace para</small>${['Instagram', 'TikTok', 'YouTube', 'WhatsApp'].map((r) => `<button type="button" class="pbx-btn ghost sm" data-copiar-mp="${r.toLowerCase()}" title="Así sabrás que la persona viene de ${r}">${r}</button>`).join('')}<a class="pbx-btn ghost sm" href="${MP_URL}" target="_blank" rel="noopener">Ver página</a></span></header>${mpVista()}`;
+    document.dispatchEvent(new CustomEvent('pb:sub', { detail: { page: 'growth', tab: 'media' } }));
+    return;
+  }
   const sol = ui.tab !== 'estadisticas';
   raiz.innerHTML = `<header class="pbx-cab"><div><h2 class="pbx-h1">Growth <i>Partner</i></h2></div>
       <span>${MI_ORIGEN ? `<button type="button" class="pbx-btn ghost sm" data-copiar-gp title="El enlace lleva tu nombre (origen=${esc(MI_ORIGEN)}): quien se apunte por él cuenta como tuyo">Copiar mi enlace</button> ` : ''}<a class="pbx-btn ghost sm" href="https://pebaisystems.es/growth-partner/" target="_blank" rel="noopener">Ver el formulario ↗</a></span></header>
@@ -185,8 +227,8 @@ function pintar() {
 // Navegación de 7 secciones (nav.js, 23/11): Solicitudes y Estadísticas son las pestañas de la sección Growth Partner
 window.PB_SUB = window.PB_SUB || {};
 window.PB_SUB.growth = {
-  get: () => (ui.tab === 'estadisticas' ? 'estadisticas' : 'solicitudes'),
-  set: (t) => { t = t === 'estadisticas' ? 'estadisticas' : 'solicitudes'; if (ui.tab === t && pintadoCon) return; ui.tab = t; guarda(); pintadoCon = null; if (D && document.body.dataset.page === 'growth') pintar(); },
+  get: () => (TABS.includes(ui.tab) ? ui.tab : TABS[0]),
+  set: (t) => { t = TABS.includes(t) ? t : TABS[0]; if (ui.tab === t && pintadoCon) return; if ((ui.tab === 'media') !== (t === 'media')) ui.estado = ''; ui.tab = t; guarda(); pintadoCon = null; if (D && document.body.dataset.page === 'growth') pintar(); },
 };
 
 const cierraMenus = (salvo) => raiz.querySelectorAll('details.gpc-est[open]').forEach((d) => { if (d !== salvo) d.open = false; });
@@ -195,6 +237,12 @@ document.addEventListener('click', (e) => { if (!e.target.closest('details.gpc-e
 raiz.addEventListener('click', async (e) => {
   if (e.target.closest('[data-copiar-gp]')) {
     const url = 'https://pebaisystems.es/growth-partner/?origen=' + MI_ORIGEN;
+    navigator.clipboard.writeText(url).then(() => toast('Enlace copiado: ' + url), () => toast(url));
+    return;
+  }
+  const mp = e.target.closest('[data-copiar-mp]');
+  if (mp) {
+    const url = MP_URL + '?utm_source=' + mp.dataset.copiarMp;
     navigator.clipboard.writeText(url).then(() => toast('Enlace copiado: ' + url), () => toast(url));
     return;
   }
@@ -217,7 +265,7 @@ raiz.addEventListener('click', async (e) => {
   const menu = b.closest('details'); if (b.classList.contains('on')) { if (menu) menu.open = false; return; }
   b.disabled = true;
   try {
-    const r = await fetch(BASE, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams({ action: 'growth_estado', csrf: D.csrf || app.dataset.csrf, id: b.dataset.id, estado: b.dataset.estado }) });
+    const r = await fetch(BASE, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams({ action: 'growth_estado', csrf: D.csrf || app.dataset.csrf, id: b.dataset.id, estado: b.dataset.estado, marca: b.dataset.marca || '' }) });
     if (r.status === 401) { if (window.pbCaduca) pbCaduca(); throw new Error('Sesión caducada'); }
     const j = await r.json().catch(() => ({ ok: false, error: 'Respuesta inesperada del servidor.' }));
     if (!j.ok) throw new Error(j.error || 'No se ha podido guardar.');
